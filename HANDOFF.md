@@ -2,7 +2,26 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
-## Estado actual — 07-nov-2026 (fin de sesión 6)
+## Punto de partida — 29-nov-2026 (sesión 7): Formularios SOLVERS
+
+**Nuevo bloque de trabajo:** app de formularios de campo en **https://solversindustriales.com/formularios/** (carpeta
+`public/formularios/`, app estática aparte del sitio Astro). Primer formulario: **Inspección Acueducto** (inspección interna
+de la tubería de 72" para HIDROVEN; proyecto `C:\dev\solvers-tuberia-72`, D-101).
+
+- **Especificación acordada con Juan:** `docs/formularios/inspeccion-acueducto.md` (decisiones, pantallas, estimado de 250 m).
+- **Maqueta v2** (datos de ejemplo): `docs/formularios/maqueta-inspeccion-acueducto.html`. Juan aprobó la v1; la v2 suma
+  plan de 250 m, horas, ancho de defectos, paso «último registro + paso» y consolidado de la línea. **Falta su visto bueno de la v2.**
+- **Base de código:** copiar la arquitectura de `C:\dev\formularios-merex` (motor genérico, `js/forms/<id>/`, PWA, jsPDF,
+  localStorage + IndexedDB) y adaptarla a la identidad SOLVERS. No modificar formularios-merex.
+- **Siguiente paso exacto:** con el visto bueno de Juan, crear `public/formularios/` (index.html, manifest, sw.js con scope
+  `/formularios/`, css, js/engine, js/forms/acueducto/…), agregar `Disallow: /formularios/` a `public/robots.txt`, probar con
+  Playwright (Pixel 7 / iPhone 13, sin service worker) y verificar que `npm run build` copie la carpeta sin advertencias.
+- Por confirmar con Juan: reparto de los 3 equipos (2 manholes separados 500 m, 680 m) y abscisas de los manholes
+  (MH-A 0+000, MH-B 0+480, MH-C 0+980, MH-D 1+480 según D-089).
+- Git (29-nov): esta PC (Elizabeth) estaba al día con `origin/main`; si hay cambios en la PC juank, hacer `git push` allá y
+  `git pull` aquí antes de programar.
+
+## Estado del sitio — 07-nov-2026 (fin de sesión 6)
 
 **Fase:** 1 · Sitio v1 publicado en **https://solversindustriales.com** con HTTPS, DMARC en monitoreo y Search Console verificado. Pendiente: formulario y contenido.
 
@@ -67,7 +86,7 @@ Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo,
   Servicio `maquinaria` renombrado a "Alquiler de maquinaria y equipos" / "Machinery and equipment rental"; meta descriptions ES/EN y `docs/empresa.md` §4.6–4.8 actualizados.
   Verificado: build limpio, 0 enlaces rotos, axe sin violaciones nuevas, sin scroll horizontal en 390 px.
 
-## Próxima sesión (6) — sugerencias
+## Pendientes del sitio — sugerencias
 
 ### Navegadores Chrome (Claude in Chrome)
 Hay **dos Chrome** con la extensión de Claude conectados. Usar `list_connected_browsers` y `select_browser` para cambiar entre ellos:
@@ -187,3 +206,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-10-22 | 5 | DMARC (p=none), Search Console verificado + sitemap + indexación de / y /en/; alquiler de equipos/herramientas y Camión Pickman en Maquinaria. |
 | 2026-11-07 | 6 | Brochure PDF local (ignorado por git) con sección de limpiezas químicas / FCC, aprobado (v2). Web: servicio Limpieza química industrial y correo contacto@. |
 | 2026-11-07 | — | Verificación de repo, Pages, web (22 URL, enlaces, recursos, redirecciones) y DNS: todo OK. HANDOFF listo para la sesión 6. |
+| 2026-11-29 | 7 | Formularios SOLVERS: requisitos del formulario Inspección Acueducto, maqueta v1 (aprobada) y v2, especificación en `docs/formularios/`. Sin código aún. |
