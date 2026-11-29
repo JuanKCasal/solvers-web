@@ -204,6 +204,10 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
 .seg { display: flex; background: #e9edf2; border-radius: 10px; padding: 3px; gap: 3px; }
 .seg button { flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-weight: 600; font-size: .9rem; color: var(--suave); cursor: pointer; padding: 6px 8px; }
 .seg button.on { background: var(--blanco); color: var(--azul); box-shadow: var(--sombra); }
+.ced { display: flex; gap: 8px; align-items: stretch; }
+.ced .seg { flex: none; }
+.ced .seg button { flex: none; min-width: 44px; }
+.ced input { flex: 1; min-width: 0; }
 .seg button.on.s1 { background: var(--lv0-bg); color: var(--lv0); }
 .seg button.on.s2 { background: var(--amar); color: #3b3000; }
 .seg button.on.s3 { background: var(--lv2); color: #fff; }

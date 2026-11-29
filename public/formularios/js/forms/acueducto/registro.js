@@ -6,7 +6,7 @@ import { icon, toast, confirmBox, openSheet, askNumber } from '../../ui.js';
 import { esc, num, fmt, fmtPK, debounce, nowHM, uid } from '../../util.js';
 import {
   ANG, ANG_LBL, GRID, SL_MOTIVOS, FOTO_POS, fotoPosTxt, BOQ_DIAM, BOQ_TIPO, BOQ_EST, DEF_TIPO, DEF_SEV,
-  regStats, nivel, lvCls, nominal, nextPk, sortedRegs, posTxt, abscisaFn
+  regStats, nivel, lvCls, nominal, nextPk, sortedRegs, posTxt, abscisaFn, medidaDef
 } from './calc.js';
 import { dialHTML } from './svg.js';
 
@@ -304,7 +304,7 @@ export function screenRegistro({ app, rec, form, setCleanup }, rid) {
       <span class="tx"><b>B-${b.n} · Ø ${esc(b.diam || '?')} · ${esc(b.tipo || 'Sin tipo')}</b>${esc([b.estado, fotosDe('B-' + b.n) && `${fotosDe('B-' + b.n)} foto(s)`].filter(Boolean).join(' · '))}</span></button>`).join('');
     $('defs').innerHTML = r.defectos.map((x) => `
       <button type="button" class="li" data-dedit="${esc(x.id)}"><span class="ang">${icon.warn}</span>
-      <span class="tx"><b>D-${x.n} · ${esc(x.tipo || 'Sin tipo')} ${x.sev ? `<span class="sev s${DEF_SEV.indexOf(x.sev) + 1}">${esc(x.sev)}</span>` : ''}</b>${esc([posTxt(x), (x.largo || x.ancho) && `${x.largo || '?'} × ${x.ancho || '?'} m`, x.espMin && `mín ${x.espMin} mm`, fotosDe('D-' + x.n) && `${fotosDe('D-' + x.n)} foto(s)`].filter(Boolean).join(' · '))}</span></button>`).join('');
+      <span class="tx"><b>D-${x.n} · ${esc(x.tipo || 'Sin tipo')} ${x.sev ? `<span class="sev s${DEF_SEV.indexOf(x.sev) + 1}">${esc(x.sev)}</span>` : ''}</b>${esc([posTxt(x), medidaDef(x), x.espMin && `mín ${fmt(num(x.espMin), 2) || x.espMin} mm`, fotosDe('D-' + x.n) && `${fotosDe('D-' + x.n)} foto(s)`].filter(Boolean).join(' · '))}</span></button>`).join('');
   }
 
   function chipsHTML(id, opts, cur, otro = false) {
@@ -382,8 +382,8 @@ export function screenRegistro({ app, rec, form, setCleanup }, rid) {
           ${dialHTML(x.pos, 'Mirando hacia ' + hacia, { name: 'dang' })}
           <div class="chips center"><button type="button" class="chip sm${x.toda ? ' on' : ''}" data-toda>Toda la circunferencia</button></div></div>
         <div class="grid">
-          <div class="fld third"><label class="lbl" for="dl">Largo</label><div class="inp-unit"><input id="dl" type="text" inputmode="decimal" value="${esc(x.largo)}"><span class="unit">m</span></div></div>
-          <div class="fld third"><label class="lbl" for="da">Ancho</label><div class="inp-unit"><input id="da" type="text" inputmode="decimal" value="${esc(x.ancho)}"><span class="unit">m</span></div></div>
+          <div class="fld third"><label class="lbl" for="dl">Largo</label><div class="inp-unit"><input id="dl" type="text" inputmode="decimal" value="${esc(x.largo)}"><span class="unit">cm</span></div></div>
+          <div class="fld third"><label class="lbl" for="da">Ancho</label><div class="inp-unit"><input id="da" type="text" inputmode="decimal" value="${esc(x.ancho)}"><span class="unit">cm</span></div></div>
           <div class="fld third"><label class="lbl" for="de">Esp. mín.</label><div class="inp-unit"><input id="de" type="text" inputmode="decimal" value="${esc(x.espMin)}" placeholder="opc."><span class="unit">mm</span></div></div>
         </div>
         <p class="help">Largo: a lo largo del tubo · Ancho: alrededor de la circunferencia.</p>

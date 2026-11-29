@@ -4,7 +4,7 @@ import { getSettings, saveSettings, listRecords, listImported, saveImported, del
 import { icon, toast, confirmBox } from '../../ui.js';
 import { APP_ID } from '../../config.js';
 import { esc, num, fmt, fmtPK, parsePK, safeName, todayISO, download, shareOrDownload } from '../../util.js';
-import { informeStats, regStats, abscisaFn, mhAbs, umbrales, lvCls, nominal } from './calc.js';
+import { informeStats, regStats, abscisaFn, mhAbs, umbrales, lvCls, nominal, migrarDatos } from './calc.js';
 import { perfilSVG, coberturaSVG, SERIE_COLORES } from './svg.js';
 import { generarPdfConsolidado } from './pdf.js';
 
@@ -14,6 +14,7 @@ export function buildConsolidado(s, linea) {
   const own = listRecords('acueducto').map((r) => ({ rec: r, own: true }));
   const ownIds = new Set(own.map((x) => x.rec.id));
   const imp = listImported('acueducto').filter((r) => !ownIds.has(r.id)).map((r) => ({ rec: r, own: false }));
+  [...own, ...imp].forEach((x) => migrarDatos(x.rec.data)); // informes guardados o importados con versiones anteriores
   const lineas = [...new Set([...own, ...imp].map((x) => x.rec.data.linea || '').filter(Boolean))];
   const L = linea || (lineas.includes(A.linea) ? A.linea : lineas[0] || A.linea);
   const excl = new Set(A.excluir || []);
@@ -102,6 +103,7 @@ async function importar(files) {
       for (const r of data.records) {
         if (r.form !== 'acueducto' || !r.data) continue;
         if (getRecord(r.id)) continue; // ya está como informe propio de este teléfono
+        migrarDatos(r.data);
         saveImported(r);
         n++;
       }
@@ -159,7 +161,7 @@ export function screenConsolidado(form, { app, setCleanup }) {
 
         <h3 class="sub">Perfil de la línea</h3>
         <div class="prof"><div class="h">Espesor mínimo a lo largo de la línea <small>mm · abscisa</small></div>
-          ${perfilSVG(series, { xMin: c.tramo.a, xMax: c.tramo.b, yMax: c.nominal, am: c.am, ro: c.ro, marks })}</div>
+          ${perfilSVG(series, { xMin: c.tramo.a, xMax: c.tramo.b, yMax: c.nominal, nom: c.nominal, am: c.am, ro: c.ro, marks })}</div>
 
         <h3 class="sub">Resumen</h3>
         <div class="kpis">

@@ -1,6 +1,6 @@
 // Gráficos en pantalla (SVG): perfil de espesor mínimo y cobertura de la línea; selector de posición (dial).
 import { esc, fmt, fmtPK } from '../../util.js';
-import { ANG } from './calc.js';
+import { ANG, marcasX } from './calc.js';
 
 const LV_COLOR = ['#2e8b3e', '#b08a00', '#c0392b'];
 export const SERIE_COLORES = ['#001B50', '#D42E00', '#2e8b3e', '#7b3fa0', '#0a7c86', '#8a5a00'];
@@ -29,11 +29,16 @@ export function perfilSVG(series, o) {
   for (let y = 0; y <= yMax; y += stepY) {
     g += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="#e3e7ee"/><text x="${L - 4}" y="${Y(y) + 3}" text-anchor="end" font-size="9" fill="#5d6878">${fmt(y, 0)}</text>`;
   }
-  // eje X: 5 marcas
-  for (let i = 0; i <= 4; i++) {
-    const x = Math.round(xMin + ((xMax - xMin) * i) / 4);
-    g += `<text x="${X(x)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" font-size="9" fill="#5d6878">${esc(xf(x))}</text>`;
-  }
+  // eje X: marcas en el paso de registro o en un paso redondo (las etiquetas, como mucho 5)
+  const mx = marcasX(xMin, xMax, o.paso);
+  const cada = Math.ceil(mx.length / 5);
+  mx.forEach((x, i) => {
+    if (x > xMin && x < xMax) g += `<line x1="${X(x)}" x2="${X(x)}" y1="${T}" y2="${H - B}" stroke="#e3e7ee"/>`;
+    if (i % cada) return;
+    const an = X(x) - L < 15 ? 'start' : W - R - X(x) < 15 ? 'end' : 'middle';
+    g += `<text x="${X(x)}" y="${H - 8}" text-anchor="${an}" font-size="9" fill="#5d6878">${esc(xf(x))}</text>`;
+  });
+  if (o.nom) g += `<line x1="${L}" x2="${W - R}" y1="${Y(o.nom)}" y2="${Y(o.nom)}" stroke="#7887a5" stroke-dasharray="4 3"/><text x="${W - R - 2}" y="${Y(o.nom) - 3}" text-anchor="end" font-size="8.5" fill="#5d6878">nominal ${esc(fmt(o.nom, 3))}</text>`;
   (o.marks || []).forEach((m) => {
     if (m.x < xMin || m.x > xMax) return;
     g += `<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${T}" y2="${H - B}" stroke="#001B50" stroke-dasharray="2 3" opacity=".5"/><text x="${X(m.x) + 2}" y="${T + 8}" font-size="8.5" fill="#001B50">${esc(m.label)}</text>`;

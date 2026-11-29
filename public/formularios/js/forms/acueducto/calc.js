@@ -18,6 +18,56 @@ export const DEF_TIPO = ['Reparación / parche', 'Bajo espesor', 'Picadura', 'Gr
 export const DEF_SEV = ['Leve', 'Moderado', 'Severo'];
 export const MOTIVO_FIN = ['Llegó al manhole siguiente', 'Fin del alcance / meta', 'Fin del tiempo', 'Obstrucción', 'Seguridad'];
 
+/**
+ * Marcas del eje X de un perfil: en el paso de registro si caben ≤ 10, si no en un paso redondo
+ * (1, 2, 2,5 o 5 × 10ⁿ) con unas 8 marcas.
+ */
+export function marcasX(xMin, xMax, paso) {
+  const rango = xMax - xMin;
+  let p = paso > 0 && rango / paso <= 10 ? paso : null;
+  if (!p) {
+    const r = rango / 8;
+    const e = 10 ** Math.floor(Math.log10(r > 0 ? r : 1));
+    p = [1, 2, 2.5, 5, 10].map((m) => m * e).find((v) => v >= r - 1e-9);
+  }
+  const out = [];
+  for (let x = Math.ceil(xMin / p - 1e-9) * p; x <= xMax + 1e-6 && out.length < 50; x += p) out.push(Math.round(x * 10) / 10 || 0);
+  return out;
+}
+
+/** Largo × ancho de un defecto en cm, con coma decimal («25 × 12,5 cm»); '' si no tiene medidas. */
+export function medidaDef(x) {
+  if (!x || (!x.largo && !x.ancho)) return '';
+  const f = (v) => { const n = num(v); return n === null ? (v ? String(v) : '?') : fmt(n, 1); };
+  return `${f(x.largo)} × ${f(x.ancho)} cm`;
+}
+
+/* ---------------------------- Versión de los datos ---------------------------- */
+
+/** Versión de las claves/unidades del informe. Subirla al cambiarlas y adaptar migrarDatos(). */
+export const DATA_V = 2;
+
+/**
+ * Adapta un informe guardado con una versión anterior (los borradores viven en los teléfonos y
+ * el consolidado importa informes de otros teléfonos). Devuelve true si cambió algo.
+ * v2: largo y ancho de los defectos pasan de metros a centímetros.
+ */
+export function migrarDatos(d) {
+  let ch = false;
+  if (!d.gases || typeof d.gases !== 'object') { d.gases = { o2: '', lel: '', h2s: '', co: '' }; ch = true; }
+  ['registros', 'participantes', 'instrumentos', 'fotosMh'].forEach((k) => { if (!Array.isArray(d[k])) { d[k] = []; ch = true; } });
+  const v = num(d.DATA_V) ?? 1;
+  if (v < 2) {
+    for (const r of d.registros) {
+      for (const x of r.defectos || []) {
+        ['largo', 'ancho'].forEach((k) => { const n = num(x[k]); if (n !== null) x[k] = fmt(n * 100, 1); });
+      }
+    }
+  }
+  if (v < DATA_V) { d.DATA_V = DATA_V; ch = true; }
+  return ch;
+}
+
 /** Texto de la posición de un defecto: «Toda la circunferencia», «135°–180°», «90°, 270°». */
 export function posTxt(def) {
   if (def.toda) return 'Toda la circ.';
@@ -120,10 +170,18 @@ export function informeStats(d, s) {
   const sal = hmToMin(d.salida);
   let dentro = null;
   if (ent !== null && sal !== null) dentro = sal >= ent ? sal - ent : sal + 1440 - ent;
+  // ritmo: tiempo dentro ÷ registros; sin hora de salida, el intervalo medio entre las horas de los registros
+  let ritmo = dentro !== null && regs.length ? dentro / regs.length : null;
+  let ritmoEntreReg = false;
+  const horas = regs.map((r) => hmToMin(r.hora)).filter((x) => x !== null);
+  if (ritmo === null && horas.length >= 2) {
+    let span = horas[horas.length - 1] - horas[0];
+    if (span < 0) span += 1440; // pasó la medianoche
+    if (span > 0) { ritmo = span / (horas.length - 1); ritmoEntreReg = true; }
+  }
   return {
     regs, n: regs.length, min, minReg, nAm, nRo, fotos, def, boq, defTipos, perfil, lastPk: lp, pkFin,
-    longitud: pkFin, dentro,
-    ritmo: dentro !== null && regs.length ? dentro / regs.length : null,
+    longitud: pkFin, dentro, ritmo, ritmoEntreReg,
     pct: min !== null && nominal(d, s) ? (min / nominal(d, s)) * 100 : null,
     lv: nivel(min, s)
   };

@@ -2,17 +2,15 @@
 // Un informe = un manhole de entrada y un sentido. Ver docs/formularios/inspeccion-acueducto.md.
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
-import { toast } from '../../ui.js';
+import { toast, confirmBox } from '../../ui.js';
 import { APP_ID, APP_VERSION } from '../../config.js';
 import { num, fmt, fmtPK, todayISO, nowHM, fechaVE, safeName, shareOrDownload, download } from '../../util.js';
-import { informeStats, lvCls, nextPk, MOTIVO_FIN } from './calc.js';
+import { informeStats, lvCls, nextPk, MOTIVO_FIN, DATA_V, migrarDatos } from './calc.js';
 import { slotEquipo, slotGps, slotFotosMh, slotReparto, slotPlan, slotRegistros, slotResumen, entrar } from './slots.js';
 import { screenRegistro, abrirRegistro } from './registro.js';
 import { screenConsolidado, consolidadoCard } from './consolidado.js';
 import { settingsAcueducto } from './ajustes.js';
 import { generarPdfInforme } from './pdf.js';
-
-const DATA_V = 1;
 
 // Alarmas habituales de los detectores de gases (espacios confinados). Solo avisan en pantalla.
 export const GAS_LIM = { o2: [19.5, 23.5], lel: 10, h2s: 10, co: 25 };
@@ -128,11 +126,7 @@ const form = {
 
   /** Adapta informes guardados con versiones anteriores. Devuelve true si cambió algo. */
   migrate(d) {
-    let ch = false;
-    if (!d.DATA_V) { d.DATA_V = DATA_V; ch = true; }
-    if (!d.gases || typeof d.gases !== 'object') { d.gases = { o2: '', lel: '', h2s: '', co: '' }; ch = true; }
-    ['registros', 'participantes', 'instrumentos', 'fotosMh'].forEach((k) => { if (!Array.isArray(d[k])) { d[k] = []; ch = true; } });
-    return ch;
+    return migrarDatos(d);
   },
 
   recordTitle(d) {
@@ -220,14 +214,38 @@ const form = {
 
 const baseName = (d) => safeName([d.numero, d.mh, d.hacia && 'hacia_' + d.hacia].filter(Boolean).join('_')) || 'inspeccion_acueducto';
 
+/** Antes del PDF: si faltan la salida del tubo o la hora de fin, ofrece marcarlas con la hora actual. */
+async function completarHoras(ctx) {
+  const { d } = ctx;
+  const sinSalida = !!d.entrada && !d.salida;
+  const sinFin = !d.horaFin;
+  if (!sinSalida && !sinFin) return false;
+  const h = nowHM();
+  const que = [sinSalida && 'la salida del tubo', sinFin && 'la hora de fin'].filter(Boolean).join(' y ');
+  const ok = await confirmBox({
+    title: `¿Marcar ${que} a las ${h}?`,
+    text: `Sin ${sinSalida ? 'la salida' : 'la hora de fin'} el PDF no muestra ${sinSalida ? 'el tiempo dentro del tubo' : 'el horario completo'}. Si no es la hora correcta, ${sinSalida && sinFin ? 'corrígelas' : 'corrígela'} después en el formulario y vuelve a generar el PDF.`,
+    ok: `Marcar ${h}`,
+    cancel: 'Seguir sin hora'
+  });
+  if (!ok) return false;
+  if (sinSalida) d.salida = h;
+  if (sinFin) d.horaFin = h;
+  ctx.changed(sinSalida ? 'salida' : 'horaFin');
+  return true;
+}
+
 async function acciones(act, btn, ctx) {
   const { d, rec } = ctx;
   ctx.flush();
   const old = btn.innerHTML;
   btn.disabled = true;
+  let recargar = false;
   try {
     if (act === 'pdf' || act === 'sharepdf') {
       if (!window.jspdf) { toast('El generador de PDF no se cargó. Revisa la conexión y recarga.'); return; }
+      recargar = await completarHoras(ctx);
+      ctx.flush();
       btn.innerHTML = 'Generando…';
       const blob = await generarPdfInforme(d, getSettings(), rec);
       const fn = `${baseName(d)}.pdf`;
@@ -253,6 +271,7 @@ async function acciones(act, btn, ctx) {
   } finally {
     btn.disabled = false;
     btn.innerHTML = old;
+    if (recargar) ctx.reload(); // muestra las horas recién marcadas en los campos
   }
 }
 

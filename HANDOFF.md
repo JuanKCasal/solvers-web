@@ -2,7 +2,28 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
-## Punto de partida — 29-nov-2026 (fin de sesión 8): Formularios SOLVERS v1.0.0 programada
+## Punto de partida — 29-nov-2026 (fin de sesión 9): Formularios SOLVERS v1.1.0 (ajustes tras la 1.ª prueba)
+
+**Hecho (sesión 9):** Juan probó la v1.0.0 en su teléfono (informe IA-2026-001, MH-B hacia MH-C, 4 registros, 2 fotos).
+Con sus comentarios se publicó la **v1.1.0** (`VERSION`/`APP_VERSION`; **`DATA_V` 2**, ahora en `calc.js` junto a `migrarDatos()`):
+- **PDF sin horas:** al generar el PDF, si faltan la salida del tubo o la hora de fin, pregunta «¿Marcar … a las HH:MM?»
+  (Marcar / Seguir sin hora). Sin salida, el **ritmo** se calcula con las horas de los registros («entre registros»).
+- **Defectos: largo y ancho en cm** (antes m). `migrarDatos()` multiplica por 100 los borradores v1 y también los informes
+  propios o importados al **consolidado** (`buildConsolidado` e `importar`). Medidas con coma (`medidaDef()`).
+- **Anexo fotográfico:** cada fila al alto de sus fotos (horizontales 16:9 → 8 por página; verticales con tope → 4) y sigue
+  en la misma página si cabe.
+- **Gráfico (PDF y pantalla):** eje X en las progresivas del paso (`marcasX()`; si no caben, paso redondo) y línea punteada
+  del **nominal**. Calibración sin fecha: «Verificado con patrón».
+- **Cédula:** botones V/E + solo números; los puntos se ponen al escribir (`fmtCedula()` en `util.js`). Las cédulas ya guardadas no cambian.
+- Verificado (Playwright Pixel 7 e iPhone 13, con el JSON de Juan): migración 0.25 m → 25 cm, aviso y marcado de horas, PDF de
+  2 págs., consolidado importado y su PDF, cédula «V-7150312» pegada → V + 7.150.312; axe 0 violaciones (consolidado, aviso,
+  hoja de persona); sin scroll horizontal; sin errores de consola; `npm run build` limpio (dist/formularios 30 archivos).
+
+**Siguiente paso exacto:** Juan hace `git push` y prueba la v1.1.0 en el teléfono (recargar la app dos veces para que el
+service worker tome la versión nueva). **Pendiente de Juan: umbrales amarillo/rojo del semáforo** (mm o % del nominal) para
+ponerlos por defecto en `DEFAULT_SETTINGS.acueducto` (`storage.js`); hoy están vacíos y el PDF no colorea (p. ej. 7 mm = 73 %).
+
+## Sesión 8 (29-nov-2026): Formularios SOLVERS v1.0.0 programada
 
 **Hecho (sesión 8):** app de formularios en `public/formularios/` → **https://solversindustriales.com/formularios/**
 (se publica con el mismo workflow; Astro copia la carpeta tal cual). Primer formulario: **Inspección Acueducto**, según la
@@ -22,7 +43,7 @@ especificación y la maqueta v2 (`docs/formularios/`). Arquitectura copiada de f
   inicio, lista, ajustes, consolidado y los 5 pasos; con service worker: 30 archivos en caché y funciona sin conexión.
   `npm run build` sin advertencias (dist/formularios con 30 archivos).
 
-**Siguiente paso exacto:** Juan hace `git push` y prueba en su teléfono (instalar la app; probar cámara, GPS y compartir por
+**Siguiente paso (sesión 8; prueba hecha en la sesión 9, falta confirmar cámara, GPS y WhatsApp):** Juan hace `git push` y prueba en su teléfono (instalar la app; probar cámara, GPS y compartir por
 WhatsApp, que Playwright no cubre). Luego, con sus comentarios: ajustar textos/campos, fijar umbrales del semáforo en Ajustes y
 medir el tiempo real por registro.
 
@@ -34,7 +55,7 @@ medir el tiempo real por registro.
 - «Duplicar» copia general, equipo y manhole, pero no gases, fotos ni registros (los gases se miden de nuevo).
 
 **Reglas al cambiar la app:** subir `VERSION` en `public/formularios/sw.js` y `APP_VERSION` en `js/config.js`; archivos nuevos →
-`ASSETS` de `sw.js`; si cambian claves de datos, subir `DATA_V` y adaptar `migrate()` en `schema.js` (los borradores viven en los
+`ASSETS` de `sw.js`; si cambian claves de datos, subir `DATA_V` y adaptar `migrarDatos()` en `calc.js` (desde la v1.1.0) (los borradores viven en los
 teléfonos). Probar con `python -m http.server` sirviendo una carpeta que contenga `formularios/` (la app usa rutas relativas).
 
 ## Estado del sitio — 07-nov-2026 (fin de sesión 6)
@@ -224,3 +245,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-07 | — | Verificación de repo, Pages, web (22 URL, enlaces, recursos, redirecciones) y DNS: todo OK. HANDOFF listo para la sesión 6. |
 | 2026-11-29 | 7 | Formularios SOLVERS: requisitos del formulario Inspección Acueducto, maquetas v1 y v2 aceptadas, especificación en `docs/formularios/`; reparto de equipos y abscisas confirmados como aproximados. Sin código aún. |
 | 2026-11-29 | 8 | Formularios SOLVERS v1.0.0: app en `public/formularios/` (Inspección Acueducto con registros, PDF y consolidado), `robots.txt` con `Disallow: /formularios/`; probada con Playwright y axe. |
+| 2026-11-29 | 9 | Formularios v1.1.0 tras la 1.ª prueba de Juan: aviso de horas al generar PDF, ritmo entre registros, defectos en cm (DATA_V 2), anexo fotográfico por proporción, eje X por paso y línea nominal, cédula con formato automático. Falta: umbrales del semáforo. |

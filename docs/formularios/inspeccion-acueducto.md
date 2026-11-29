@@ -27,7 +27,7 @@ Estado: **v1.0.0 programada (29-11-2026, sesión 8)** en `public/formularios/`; 
 | PDF | **Registro interno de campo**: solo logo SOLVERS, sin firmas |
 | Gases | Sí: O₂ %, LEL %, H₂S ppm, CO ppm antes de entrar |
 | Paso entre registros | 15 m por defecto (Ajustes). **Siguiente progresiva sugerida = último registro + paso** (28 → 43, no 30 → 45). Editable en cada registro |
-| Defectos | Largo **y ancho** (m), espesor mínimo opcional, severidad, posición (una o varias, o toda la circunferencia), foto. **Sin «Lodo / sedimento»** |
+| Defectos | Largo **y ancho** (cm; hasta la v1.0.0 eran m), espesor mínimo opcional, severidad, posición (una o varias, o toda la circunferencia), foto. **Sin «Lodo / sedimento»** |
 | Horas | Cada registro guarda su hora; se registran entrada y salida del tubo |
 | Plan | Meta del recorrido (250 m por defecto): registros previstos y tiempo estimado; dentro del tubo, avance y ritmo real, salida estimada y aviso si pasa la hora límite |
 | Consolidado | **Sí, en esta versión**: junta los informes de varios teléfonos en un perfil de toda la línea |

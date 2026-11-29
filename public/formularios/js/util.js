@@ -17,6 +17,24 @@ export function fmt(n, dec = 1, minDec = 0) {
   return r.toLocaleString('es-VE', { minimumFractionDigits: minDec, maximumFractionDigits: dec, useGrouping: false });
 }
 
+/** Agrupa dígitos de a tres con punto: «17823176» → «17.823.176». */
+export function grupoMiles(dig) {
+  return String(dig ?? '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Separa una cédula escrita de cualquier forma («v17823176», «V-17.823.176»…) en { pref, dig }. */
+export function parseCedula(v) {
+  const s = String(v ?? '').trim().toUpperCase();
+  const m = s.match(/^([VE])/);
+  return { pref: m ? m[1] : 'V', dig: s.replace(/\D/g, '').replace(/^0+/, '') };
+}
+
+/** Cédula venezolana con formato: «V-17.823.176» ('' si no tiene números). */
+export function fmtCedula(v, pref) {
+  const c = parseCedula(v);
+  return c.dig ? `${pref || c.pref}-${grupoMiles(c.dig)}` : '';
+}
+
 /** Valor tal como lo escribió el usuario, con coma decimal. */
 export function fmtRaw(v) {
   if (v === null || v === undefined) return '';

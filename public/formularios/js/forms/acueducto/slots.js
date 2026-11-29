@@ -278,7 +278,7 @@ export function slotRegistros(el, ctx) {
     }
     const pts = regs.map((r) => { const st = regStats(r, d, s); return { x: num(r.pk), y: st.min, lv: st.lv }; });
     const xMax = Math.max(meta || 0, ...pts.map((p) => p.x || 0), 10);
-    const perfil = regs.length ? `<div class="prof"><div class="h">Espesor mínimo por progresiva <small>mm${meta ? ' · meta ' + fmtPK(meta) : ''}</small></div>${perfilSVG([{ pts }], { xMin: 0, xMax, yMax: nominal(d, s), am, ro })}</div>` : '';
+    const perfil = regs.length ? `<div class="prof"><div class="h">Espesor mínimo por progresiva <small>mm${meta ? ' · meta ' + fmtPK(meta) : ''}</small></div>${perfilSVG([{ pts }], { xMin: 0, xMax, paso: num(d.paso), yMax: nominal(d, s), nom: nominal(d, s), am, ro })}</div>` : '';
     const nom = nominal(d, s);
     const list = [...regs].reverse().map((r) => {
       const st = regStats(r, d, s);
@@ -319,7 +319,7 @@ export function slotResumen(el, ctx, acciones) {
         <div class="kpi main"><span>Longitud inspeccionada</span><strong>${st.longitud !== null ? fmt(st.longitud, 1) + ' m' : '–'}</strong></div>
         <div class="kpi"><span>Tiempo dentro</span><strong>${st.dentro !== null ? durTxt(st.dentro) : '–'}</strong></div>
         <div class="kpi"><span>Registros</span><strong>${st.n}</strong></div>
-        <div class="kpi"><span>Ritmo</span><strong>${st.ritmo !== null ? fmt(st.ritmo, 0) + ' min/reg.' : '–'}</strong></div>
+        <div class="kpi"><span>Ritmo</span><strong>${st.ritmo !== null ? fmt(st.ritmo, st.ritmo < 10 ? 1 : 0) + ' min/reg.' + (st.ritmoEntreReg ? ' <small>(entre registros)</small>' : '') : '–'}</strong></div>
         <div class="kpi w ${lvCls(st.lv)}"><span>Espesor mínimo</span><strong>${st.min !== null ? `${fmt(st.min, 2)} mm${st.pct !== null ? ` (${fmt(st.pct, 0)} %)` : ''} · PK ${fmtPK(num(st.minReg.r.pk))}${st.minReg.st.minAng !== null ? ` a ${st.minReg.st.minAng}°` : ''}${ab ? ` · abscisa ${fmtPK(ab(num(st.minReg.r.pk)))}` : ''}` : '–'}</strong></div>
         <div class="kpi"><span>Boquillas</span><strong>${st.boq}</strong></div>
         <div class="kpi"><span>Fotos</span><strong>${st.fotos}</strong></div>

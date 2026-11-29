@@ -3,7 +3,7 @@
 import { getRecord, saveRecord, getSettings, saveSettings, nextNumber, saveImported } from './storage.js';
 import { putFoto, dataURLToBlob } from './photos.js';
 import { icon, toast, confirmBox, openSheet } from './ui.js';
-import { uid, esc } from './util.js';
+import { uid, esc, grupoMiles, parseCedula, fmtCedula } from './util.js';
 
 export function newRecord(form, base = {}) {
   const s = getSettings();
@@ -57,12 +57,16 @@ export function initials(n) {
 export function personaSheet(p, s, onSave, { allowDelete = true } = {}) {
   const isNew = !p;
   const x = p ? { ...p } : { id: uid(), nombre: '', cedula: '', rol: '' };
+  const ced = parseCedula(x.cedula);
   const { el, close } = openSheet({
     title: isNew ? 'Persona nueva' : 'Editar persona',
     body: `
       <div class="grid">
         <div class="fld"><label class="lbl" for="pn">Nombre y apellido</label><input id="pn" type="text" value="${esc(x.nombre)}" autocomplete="off"></div>
-        <div class="fld"><label class="lbl" for="pc">Cédula</label><input id="pc" type="text" value="${esc(x.cedula)}" placeholder="V-12.345.678" autocomplete="off"></div>
+        <div class="fld"><label class="lbl" for="pc">Cédula</label>
+          <div class="ced"><div class="seg" id="pcl" role="group" aria-label="Nacionalidad">${['V', 'E'].map((l) => `<button type="button" data-v="${l}" class="${ced.pref === l ? 'on' : ''}" aria-pressed="${ced.pref === l}">${l}</button>`).join('')}</div>
+          <input id="pc" type="text" inputmode="numeric" value="${esc(grupoMiles(ced.dig))}" placeholder="12.345.678" autocomplete="off" aria-describedby="pch"></div>
+          <small class="help" id="pch">Solo los números; los puntos se ponen solos.</small></div>
         <div class="fld"><span class="lbl">Rol habitual</span><div class="chips" id="pr">${ROLES.map((r) => `<button type="button" class="chip sm${x.rol === r ? ' on' : ''}" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
       </div>`,
     foot: `${!isNew && allowDelete ? `<button type="button" class="btn ghost danger-t" data-pdel>${icon.trash}</button>` : ''}<button type="button" class="btn ghost" data-sclose>Cancelar</button><button type="button" class="btn primary" data-ok>Guardar</button>`
@@ -73,9 +77,27 @@ export function personaSheet(p, s, onSave, { allowDelete = true } = {}) {
     x.rol = x.rol === b.dataset.v ? '' : b.dataset.v;
     el.querySelectorAll('#pr .chip').forEach((c) => c.classList.toggle('on', c.dataset.v === x.rol));
   };
+  // cédula: V/E aparte y solo números; los puntos se ponen mientras se escribe
+  const pc = el.querySelector('#pc');
+  const paintPref = () => el.querySelectorAll('#pcl [data-v]').forEach((b) => { b.classList.toggle('on', b.dataset.v === ced.pref); b.setAttribute('aria-pressed', String(b.dataset.v === ced.pref)); });
+  el.querySelector('#pcl').onclick = (e) => {
+    const b = e.target.closest('[data-v]');
+    if (b) { ced.pref = b.dataset.v; paintPref(); }
+  };
+  pc.addEventListener('input', () => {
+    const m = pc.value.toUpperCase().match(/[VE]/); // por si pegan «V-17.823.176»
+    if (m) { ced.pref = m[0]; paintPref(); }
+    const pos = pc.selectionStart ?? pc.value.length;
+    const antes = pc.value.slice(0, pos).replace(/\D/g, '').length;
+    const out = grupoMiles(pc.value.replace(/\D/g, '').slice(0, 10));
+    pc.value = out;
+    let i = 0;
+    for (let n = 0; i < out.length && n < antes; i++) if (/\d/.test(out[i])) n++;
+    pc.setSelectionRange(i, i);
+  });
   el.querySelector('[data-ok]').onclick = () => {
     x.nombre = el.querySelector('#pn').value.trim();
-    x.cedula = el.querySelector('#pc').value.trim();
+    x.cedula = fmtCedula(pc.value, ced.pref);
     if (!x.nombre) { toast('Escribe el nombre'); return; }
     const i = s.personas.findIndex((q) => q.id === x.id);
     if (i >= 0) s.personas[i] = x; else s.personas.push(x);

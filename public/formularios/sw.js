@@ -1,6 +1,6 @@
 /* Service worker de Formularios SOLVERS (alcance /formularios/): deja la app disponible sin conexión.
    IMPORTANTE: al publicar cambios, sube VERSION (y APP_VERSION en js/config.js). */
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const CACHE = 'formularios-solvers-' + VERSION;
 
 const ASSETS = [

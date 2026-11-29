@@ -4,7 +4,7 @@ import { APP_VERSION, APP_NAME, EMPRESA, RIF } from '../../config.js';
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fmtPK, fechaVE, durTxt } from '../../util.js';
 import {
-  ANG, regStats, informeStats, nominal, nivel, umbrales, abscisaFn, posTxt, fotoPosTxt, hm
+  ANG, regStats, informeStats, nominal, nivel, umbrales, abscisaFn, posTxt, fotoPosTxt, hm, medidaDef, marcasX
 } from './calc.js';
 
 const AZUL = [0, 27, 80];
@@ -198,9 +198,11 @@ function perfil(k, series, o) {
   const step = yMax > 12 ? 4 : 2;
   doc.setDrawColor(225, 229, 236);
   for (let y = 0; y <= yMax; y += step) { doc.line(x0, Y(y), x0 + w, Y(y)); doc.text(fmt(y, 0), x0 - 1.5, Y(y), { align: 'right', baseline: 'middle' }); }
-  for (let i = 0; i <= 5; i++) {
-    const xv = Math.round(xMin + ((xMax - xMin) * i) / 5);
-    doc.text(T(fmtPK(xv)), X(xv), y0 + ph + 4, { align: i === 0 ? 'left' : i === 5 ? 'right' : 'center' });
+  // eje X: en las progresivas del paso de registro (si caben ≤ 10 marcas) o en un paso redondo
+  for (const xv of marcasX(xMin, xMax, o.paso)) {
+    if (xv > xMin + 1e-6 && xv < xMax - 1e-6) doc.line(X(xv), y0, X(xv), y0 + ph);
+    const al = X(xv) - x0 < 6 ? 'left' : x0 + w - X(xv) < 6 ? 'right' : 'center';
+    doc.text(T(fmtPK(xv)), X(xv), y0 + ph + 4, { align: al });
   }
   doc.setDrawColor(...LINEA); doc.rect(x0, y0, w, ph);
   (o.marks || []).forEach((m) => {
@@ -209,6 +211,11 @@ function perfil(k, series, o) {
     doc.setTextColor(...AZUL); doc.text(T(m.label), X(m.x) + 0.8, y0 + 3);
   });
   const dash = (v, c) => { if (v === null || v === undefined) return; doc.setDrawColor(...c); doc.setLineDashPattern([2, 1.2], 0); doc.line(x0, Y(v), x0 + w, Y(v)); doc.setLineDashPattern([], 0); };
+  if (o.nom) {
+    dash(o.nom, [120, 135, 165]);
+    doc.setTextColor(120, 135, 165); doc.setFontSize(6.3);
+    doc.text(T(`nominal ${fmt(o.nom, 3)}`), x0 + w - 1, Y(o.nom) - 1, { align: 'right' });
+  }
   dash(o.am, [212, 168, 0]);
   dash(o.ro, [192, 57, 43]);
   series.forEach((s, si) => {
@@ -247,6 +254,11 @@ function fotoBox(k, img, x, y, w, h, cap) {
   }
 }
 
+/** Calibración del instrumento: «29-11-2026 · verificado con patrón», «Verificado con patrón» o «—». */
+const calTxt = (x) => {
+  const t = [x.calibracion ? fechaVE(x.calibracion) : '', x.verificado ? 'verificado con patrón' : ''].filter(Boolean).join(' · ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '—';
+};
 const v = (x, suf = '') => (x === null || x === undefined || x === '' ? '—' : `${x}${suf}`);
 const lvCell = (val, s, dec = 1, bold = false) => {
   const n = nivel(val, s);
@@ -298,7 +310,7 @@ export async function generarPdfInforme(d, s, rec) {
   k.table([{ t: 'Nombre', w: 40 }, { t: 'Cédula', w: 25 }, { t: 'Rol', w: 26 }], per.length ? per : [['—', '', '']], { x: M });
   const yA = k.y;
   k.y = yEq;
-  const ins = (d.instrumentos || []).map((x) => [x.tipo + (x.modelo ? ` (${x.modelo})` : ''), x.serie || '—', [x.calibracion ? fechaVE(x.calibracion) : '—', x.verificado ? 'verificado con patrón' : ''].filter(Boolean).join(' · ')]);
+  const ins = (d.instrumentos || []).map((x) => [x.tipo + (x.modelo ? ` (${x.modelo})` : ''), x.serie || '—', calTxt(x)]);
   k.table([{ t: 'Instrumento', w: 44 }, { t: 'Serie', w: 20 }, { t: 'Calibración', w: 29 }], ins.length ? ins : [['—', '', '']], { x: M + 93 });
   k.y = Math.max(k.y, yA);
 
@@ -338,7 +350,7 @@ export async function generarPdfInforme(d, s, rec) {
   /* 4. Perfil */
   k.h4('4. PERFIL DE ESPESOR MÍNIMO', 50);
   const pts = st.regs.map((r) => { const x = regStats(r, d, s); return { x: num(r.pk), y: x.min, lv: x.lv }; });
-  perfil(k, [{ color: AZUL, pts }], { xMin: 0, xMax: Math.max(num(d.meta) || 0, st.lastPk || 0, 10), yMax: nom, am, ro, leyenda: `mm · progresiva desde ${d.mh || 'el manhole'}${am !== null ? ` · amarillo < ${fmt(am, 1)}` : ''}${ro !== null ? ` · rojo < ${fmt(ro, 1)}` : ''}` });
+  perfil(k, [{ color: AZUL, pts }], { xMin: 0, xMax: Math.max(num(d.meta) || 0, st.lastPk || 0, 10), paso: num(d.paso), yMax: nom, nom, am, ro, leyenda: `mm · progresiva desde ${d.mh || 'el manhole'}${am !== null ? ` · amarillo < ${fmt(am, 1)}` : ''}${ro !== null ? ` · rojo < ${fmt(ro, 1)}` : ''}` });
 
   /* 5. Espesores */
   k.h4('5. ESPESORES POR PROGRESIVA (mm)', 20);
@@ -365,7 +377,7 @@ export async function generarPdfInforme(d, s, rec) {
   k.kv([
     ['Longitud', st.longitud !== null ? `${fmt(st.longitud, 1)} m` : '—'], ['Registros', String(st.n)], ['Tiempo dentro', st.dentro !== null ? durTxt(st.dentro) : '—'],
     ['Espesor mín.', st.min !== null ? `${fmt(st.min, 2)} mm (${fmt(st.pct, 0)} %) · PK ${fmtPK(num(st.minReg.r.pk))}${st.minReg.st.minAng !== null ? ' a ' + st.minReg.st.minAng + '°' : ''}` : '—'],
-    ['Bajo umbral', am !== null || ro !== null ? `amarillo ${st.nAm} · rojo ${st.nRo}` : 'sin umbrales'], ['Ritmo', st.ritmo !== null ? `${fmt(st.ritmo, 0)} min/registro` : '—'],
+    ['Bajo umbral', am !== null || ro !== null ? `amarillo ${st.nAm} · rojo ${st.nRo}` : 'sin umbrales'], ['Ritmo', st.ritmo !== null ? `${fmt(st.ritmo, st.ritmo < 10 ? 1 : 0)} min/registro${st.ritmoEntreReg ? ' (entre registros)' : ''}` : '—'],
     ['Boquillas', String(st.boq)], ['Defectos', `${st.def}${tipos ? ' · ' + tipos : ''}`], ['Fotos', String(fotos.length)]
   ], 3, { lw: 20 });
 
@@ -384,7 +396,7 @@ export async function generarPdfInforme(d, s, rec) {
     k.table([{ t: 'N°', w: 11 }, { t: 'PK', w: 15 }, { t: 'Tipo', w: 40 }, { t: 'Posición', w: 22, align: 'center' }, { t: 'Largo × ancho', w: 22, align: 'center' }, { t: 'Esp. mín', w: 15, align: 'center' }, { t: 'Severidad', w: 18 }, { t: 'Fotos', w: 43 }],
       defs.map(({ r, x }) => {
         const em = num(x.espMin);
-        return ['D-' + x.n, fmtPK(num(r.pk)), x.tipo || '—', posTxt(x) || '—', x.largo || x.ancho ? `${v(x.largo)} × ${v(x.ancho)} m` : '—', em !== null ? lvCell(em, s, 2) : '—',
+        return ['D-' + x.n, fmtPK(num(r.pk)), x.tipo || '—', posTxt(x) || '—', medidaDef(x) || '—', em !== null ? lvCell(em, s, 2) : '—',
           { t: x.sev || '—', color: x.sev === 'Severo' ? LV_TXT[2] : TEXTO, bold: x.sev === 'Severo' }, fRef(r, 'D-' + x.n) || '—'];
       }), { wrap: [2] });
   }
@@ -397,22 +409,23 @@ export async function generarPdfInforme(d, s, rec) {
     if (d.obs) k.texto('Generales: ' + d.obs);
   }
 
-  /* Anexo fotográfico (4 por página) */
+  /* Anexo fotográfico: 2 por fila, cada fila al alto de sus fotos (horizontales 16:9 → 8 por página;
+     verticales, con tope de alto → 4). Sigue en la misma página si cabe la primera fila. */
   if (fotos.length) {
-    k.doc.addPage();
-    k.header();
-    k.h4(`ANEXO FOTOGRÁFICO (${fotos.length} foto${fotos.length > 1 ? 's' : ''})`, 0);
     const bw = (W - 4) / 2;
-    const bh = 120;
-    let i = 0;
-    for (const x of fotos) {
-      if (i && i % 4 === 0) { k.doc.addPage(); k.header(); k.h4('ANEXO FOTOGRÁFICO (cont.)', 0); }
-      const pos = i % 4;
-      const bx = M + (pos % 2) * (bw + 4);
-      const by = k.y + Math.floor(pos / 2) * (bh + 4);
-      const img = await fotoParaPdf(x.f.id);
-      fotoBox(k, img, bx, by, bw, bh, `F-${x.n} · ${x.cap}`);
-      i++;
+    const CAP = 6;
+    const imgs = [];
+    for (const x of fotos) imgs.push(await fotoParaPdf(x.f.id));
+    const alto = (img) => (img && img.w > 0 ? Math.min(100, ((bw - 2) * img.h) / img.w) + 2 : 40);
+    const filaH = (i) => Math.max(alto(imgs[i]), i + 1 < imgs.length ? alto(imgs[i + 1]) : 0) + CAP;
+    k.h4(`ANEXO FOTOGRÁFICO (${fotos.length} foto${fotos.length > 1 ? 's' : ''})`, filaH(0));
+    for (let i = 0; i < fotos.length; i += 2) {
+      const rh = filaH(i);
+      if (k.ensure(rh)) k.h4('ANEXO FOTOGRÁFICO (cont.)', rh);
+      for (let j = 0; j < 2 && i + j < fotos.length; j++) {
+        fotoBox(k, imgs[i + j], M + j * (bw + 4), k.y, bw, rh, `F-${fotos[i + j].n} · ${fotos[i + j].cap}`);
+      }
+      k.y += rh + 4;
     }
   }
   void rec;
@@ -468,7 +481,7 @@ export async function generarPdfConsolidado(c, s) {
   /* 3. Perfil */
   k.h4('3. PERFIL DE ESPESOR MÍNIMO EN LA LÍNEA', 54);
   perfil(k, c.inc.map((x) => ({ color: col(x), pts: x.st.regs.map((r) => { const st = regStats(r, x.d, s); return { x: x.ab(num(r.pk)), y: st.min, lv: st.lv }; }) })),
-    { xMin: c.tramo.a, xMax: c.tramo.b, yMax: c.nominal, am: c.am, ro: c.ro, h: 52, marks: c.manholes.map((m) => ({ x: m.x, label: m.id })), leyenda: 'mm · abscisa de la línea' });
+    { xMin: c.tramo.a, xMax: c.tramo.b, yMax: c.nominal, nom: c.nominal, am: c.am, ro: c.ro, h: 52, marks: c.manholes.map((m) => ({ x: m.x, label: m.id })), leyenda: 'mm · abscisa de la línea' });
 
   /* 4. Resumen */
   k.h4('4. RESUMEN', 22);
@@ -488,8 +501,8 @@ export async function generarPdfConsolidado(c, s) {
   /* 6. Defectos */
   if (c.defs.length) {
     k.h4('6. DEFECTOS');
-    k.table([{ t: 'Abscisa', w: 18 }, { t: 'Informe', w: 46 }, { t: 'N°', w: 10 }, { t: 'Tipo', w: 38 }, { t: 'Posición', w: 20, align: 'center' }, { t: 'L × A (m)', w: 20, align: 'center' }, { t: 'Esp. mín', w: 15, align: 'center' }, { t: 'Severidad', w: 19 }],
-      c.defs.sort((a, b) => a.abs - b.abs).map((g) => [fmtPK(g.abs), `${g.x.d.equipo || '—'} · ${g.x.d.mh} hacia ${g.x.d.hacia} · PK ${fmtPK(g.pk)}`, 'D-' + g.df.n, g.df.tipo || '—', posTxt(g.df) || '—', g.df.largo || g.df.ancho ? `${v(g.df.largo)} × ${v(g.df.ancho)}` : '—', num(g.df.espMin) !== null ? lvCell(num(g.df.espMin), s, 2) : '—', { t: g.df.sev || '—', color: g.df.sev === 'Severo' ? LV_TXT[2] : TEXTO, bold: g.df.sev === 'Severo' }]), { wrap: [3] });
+    k.table([{ t: 'Abscisa', w: 18 }, { t: 'Informe', w: 46 }, { t: 'N°', w: 10 }, { t: 'Tipo', w: 38 }, { t: 'Posición', w: 20, align: 'center' }, { t: 'L × A', w: 20, align: 'center' }, { t: 'Esp. mín', w: 15, align: 'center' }, { t: 'Severidad', w: 19 }],
+      c.defs.sort((a, b) => a.abs - b.abs).map((g) => [fmtPK(g.abs), `${g.x.d.equipo || '—'} · ${g.x.d.mh} hacia ${g.x.d.hacia} · PK ${fmtPK(g.pk)}`, 'D-' + g.df.n, g.df.tipo || '—', posTxt(g.df) || '—', medidaDef(g.df) || '—', num(g.df.espMin) !== null ? lvCell(num(g.df.espMin), s, 2) : '—', { t: g.df.sev || '—', color: g.df.sev === 'Severo' ? LV_TXT[2] : TEXTO, bold: g.df.sev === 'Severo' }]), { wrap: [3] });
   }
 
   /* 7. Boquillas */
