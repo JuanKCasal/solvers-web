@@ -10,6 +10,8 @@ Estado: **diseño aceptado por Juan (maqueta v2, 29-11-2026); falta programar.**
   jsPDF en `vendor/`; PWA con `sw.js` (scope `/formularios/`); informes en localStorage, fotos en IndexedDB (JPEG 1600 px);
   motor genérico de campos + carpeta por formulario (`js/forms/<id>/`) + `registry.js`. Pensada para sumar más formularios.
 - Identidad SOLVERS: azul `#001B50` (barras), botones `#D42E00`, acento `#FE3600`; logo de `brand/`.
+- **Encabezado del inicio con fondo azul `#001B50` y el logo blanco** (`brand/logo-solvers-blanco.svg`, letras blancas), con la
+  franja naranja debajo (decisión de Juan, 29-11-2026). Nunca el logo de letras negras sobre fondo blanco en la app.
 - Uso en celular, sin señal dentro del tubo, más selección que escritura.
 
 ## Decisiones de Juan
