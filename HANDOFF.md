@@ -10,14 +10,16 @@ de la tubería de 72" para HIDROVEN; proyecto `C:\dev\solvers-tuberia-72`, D-101
 
 - **Especificación acordada con Juan:** `docs/formularios/inspeccion-acueducto.md` (decisiones, pantallas, estimado de 250 m).
 - **Maqueta v2** (datos de ejemplo): `docs/formularios/maqueta-inspeccion-acueducto.html`. Juan aprobó la v1; la v2 suma
-  plan de 250 m, horas, ancho de defectos, paso «último registro + paso» y consolidado de la línea. **Falta su visto bueno de la v2.**
+  plan de 250 m, horas, ancho de defectos, paso «último registro + paso» y consolidado de la línea. **Aceptada (29-nov).**
 - **Base de código:** copiar la arquitectura de `C:\dev\formularios-merex` (motor genérico, `js/forms/<id>/`, PWA, jsPDF,
   localStorage + IndexedDB) y adaptarla a la identidad SOLVERS. No modificar formularios-merex.
-- **Siguiente paso exacto:** con el visto bueno de Juan, crear `public/formularios/` (index.html, manifest, sw.js con scope
+- **Siguiente paso exacto:** crear `public/formularios/` (index.html, manifest, sw.js con scope
   `/formularios/`, css, js/engine, js/forms/acueducto/…), agregar `Disallow: /formularios/` a `public/robots.txt`, probar con
   Playwright (Pixel 7 / iPhone 13, sin service worker) y verificar que `npm run build` copie la carpeta sin advertencias.
-- Por confirmar con Juan: reparto de los 3 equipos (2 manholes separados 500 m, 680 m) y abscisas de los manholes
-  (MH-A 0+000, MH-B 0+480, MH-C 0+980, MH-D 1+480 según D-089).
+- **Confirmado por Juan (29-nov), como valores de trabajo aproximados** (ni los 680 m ni los 500 m entre manholes son exactos):
+  reparto de equipos — E1 por MH-B 250 m hacia MH-C; E2 por MH-C 250 m hacia MH-B; E3 30 m de MH-B hacia MH-A y luego
+  150 m de MH-C hacia MH-D (2 informes) — y abscisas MH-A 0+000, MH-B 0+480, MH-C 0+980, MH-D 1+480. Van como valores
+  por defecto **editables en Ajustes**. Maqueta v2 aceptada: la próxima sesión arranca programando.
 - Git (29-nov): esta PC (Elizabeth) estaba al día con `origin/main`; si hay cambios en la PC juank, hacer `git push` allá y
   `git pull` aquí antes de programar.
 
@@ -206,4 +208,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-10-22 | 5 | DMARC (p=none), Search Console verificado + sitemap + indexación de / y /en/; alquiler de equipos/herramientas y Camión Pickman en Maquinaria. |
 | 2026-11-07 | 6 | Brochure PDF local (ignorado por git) con sección de limpiezas químicas / FCC, aprobado (v2). Web: servicio Limpieza química industrial y correo contacto@. |
 | 2026-11-07 | — | Verificación de repo, Pages, web (22 URL, enlaces, recursos, redirecciones) y DNS: todo OK. HANDOFF listo para la sesión 6. |
-| 2026-11-29 | 7 | Formularios SOLVERS: requisitos del formulario Inspección Acueducto, maqueta v1 (aprobada) y v2, especificación en `docs/formularios/`. Sin código aún. |
+| 2026-11-29 | 7 | Formularios SOLVERS: requisitos del formulario Inspección Acueducto, maquetas v1 y v2 aceptadas, especificación en `docs/formularios/`; reparto de equipos y abscisas confirmados como aproximados. Sin código aún. |

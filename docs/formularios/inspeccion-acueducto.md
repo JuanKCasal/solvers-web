@@ -1,7 +1,7 @@
 # Formularios SOLVERS · Inspección Acueducto — especificación
 
 Acordada con Juan el 29-11-2026. Maqueta: `docs/formularios/maqueta-inspeccion-acueducto.html` (v2, datos de ejemplo).
-Estado: **diseño aprobado por partes; falta programar.**
+Estado: **diseño aceptado por Juan (maqueta v2, 29-11-2026); falta programar.**
 
 ## Dónde y cómo
 - App web estática en **https://solversindustriales.com/formularios/**: carpeta `public/formularios/` del repo `solvers-web`
@@ -32,11 +32,12 @@ Estado: **diseño aprobado por partes; falta programar.**
 
 ## Inspección de los 680 m (dato de Juan)
 - **3 equipos, entrando por 2 manholes separados 500 m**, para cubrir los 680 m; cada equipo cubre hasta 250 m.
-- Reparto propuesto por Claude (por confirmar): Equipo 1 por MH-B hacia MH-C (250 m); Equipo 2 por MH-C hacia MH-B (250 m);
+- Reparto **confirmado por Juan**: Equipo 1 por MH-B hacia MH-C (250 m); Equipo 2 por MH-C hacia MH-B (250 m);
   Equipo 3: MH-B hacia MH-A (30 m) y luego MH-C hacia MH-D (150 m), en 2 informes.
-- Abscisas de los manholes para el consolidado (D-089 del proyecto solvers-tuberia-72, **por confirmar**):
+- Abscisas de los manholes para el consolidado (D-089 del proyecto solvers-tuberia-72, **confirmadas por Juan como aproximadas**):
   MH-A 0+000 · MH-B 0+480 · MH-C 0+980 · MH-D 1+480; tramo a inspeccionar 0+450 a 1+130.
   Abscisa de un punto = abscisa del manhole ± progresiva local según el sentido.
+- Ni los 680 m ni los 500 m entre manholes son exactos: todo (manholes, abscisas, tramo) va como valor por defecto **editable en Ajustes**.
 
 ### Estimado para 250 m (supuestos de Ajustes: 10 min por registro, 10 m/min caminando)
 - Registros: 0+000 a 0+240 cada 15 m, más 0+250 = **18 registros** (144 lecturas de espesor).
@@ -64,6 +65,5 @@ Convención de ángulos: 0° = clave (arriba, lado del manhole), 90° = derecha 
 Progresiva en metros con formato 0+045.
 
 ## Pendiente antes o durante la programación
-- Confirmar el reparto de los 3 equipos y las abscisas de los manholes.
 - Umbrales del semáforo (Juan los fija en Ajustes).
 - Tiempo real por registro (se mide en la primera inspección o en el taller).
