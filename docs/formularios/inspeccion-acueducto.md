@@ -1,7 +1,7 @@
 # Formularios SOLVERS · Inspección Acueducto — especificación
 
 Acordada con Juan el 29-11-2026. Maqueta: `docs/formularios/maqueta-inspeccion-acueducto.html` (v2, datos de ejemplo).
-Estado: **diseño aceptado por Juan (maqueta v2, 29-11-2026); falta programar.**
+Estado: **v1.0.0 programada (29-11-2026, sesión 8)** en `public/formularios/`; falta la prueba de Juan en el teléfono.
 
 ## Dónde y cómo
 - App web estática en **https://solversindustriales.com/formularios/**: carpeta `public/formularios/` del repo `solvers-web`
@@ -65,6 +65,14 @@ Estado: **diseño aceptado por Juan (maqueta v2, 29-11-2026); falta programar.**
 
 Convención de ángulos: 0° = clave (arriba, lado del manhole), 90° = derecha mirando en el sentido del avance.
 Progresiva en metros con formato 0+045.
+
+## Decisiones de implementación (v1.0.0, por confirmar con Juan)
+- Gases: aviso en pantalla si O₂ < 19,5 % o > 23,5 %, LEL ≥ 10 %, H₂S ≥ 10 ppm o CO ≥ 25 ppm (solo aviso, no bloquea).
+- Teclado de espesores: avanza solo al escribir 1 decimal (2 si se elige en Ajustes); «Sin lectura» con motivo (lodo, agua, parche, no accesible, otro).
+- Semáforo: rojo si la lectura es menor que «Rojo bajo»; amarillo si es menor que «Amarillo bajo».
+- Ritmo real = tiempo entre el primer y el último registro ÷ (registros − 1); salida estimada = ahora + registros que faltan × ritmo + regreso a pie.
+- Numeración: boquillas B-n y defectos D-n por informe; fotos F-n en el PDF (manhole primero, luego por progresiva).
+- Consolidado: «Compartir › Para consolidado» genera un JSON sin fotos; se importa en el consolidado de otro teléfono. Los informes se pueden excluir con la casilla.
 
 ## Pendiente antes o durante la programación
 - Umbrales del semáforo (Juan los fija en Ajustes).

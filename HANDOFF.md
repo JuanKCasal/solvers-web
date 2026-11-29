@@ -2,26 +2,40 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
-## Punto de partida — 29-nov-2026 (sesión 7): Formularios SOLVERS
+## Punto de partida — 29-nov-2026 (fin de sesión 8): Formularios SOLVERS v1.0.0 programada
 
-**Nuevo bloque de trabajo:** app de formularios de campo en **https://solversindustriales.com/formularios/** (carpeta
-`public/formularios/`, app estática aparte del sitio Astro). Primer formulario: **Inspección Acueducto** (inspección interna
-de la tubería de 72" para HIDROVEN; proyecto `C:\dev\solvers-tuberia-72`, D-101).
+**Hecho (sesión 8):** app de formularios en `public/formularios/` → **https://solversindustriales.com/formularios/**
+(se publica con el mismo workflow; Astro copia la carpeta tal cual). Primer formulario: **Inspección Acueducto**, según la
+especificación y la maqueta v2 (`docs/formularios/`). Arquitectura copiada de formularios-merex (sin modificarlo) y adaptada:
 
-- **Especificación acordada con Juan:** `docs/formularios/inspeccion-acueducto.md` (decisiones, pantallas, estimado de 250 m).
-- **Maqueta v2** (datos de ejemplo): `docs/formularios/maqueta-inspeccion-acueducto.html`. Juan aprobó la v1; la v2 suma
-  plan de 250 m, horas, ancho de defectos, paso «último registro + paso» y consolidado de la línea. **Aceptada (29-nov).**
-- **Base de código:** copiar la arquitectura de `C:\dev\formularios-merex` (motor genérico, `js/forms/<id>/`, PWA, jsPDF,
-  localStorage + IndexedDB) y adaptarla a la identidad SOLVERS. No modificar formularios-merex.
-- **Siguiente paso exacto:** crear `public/formularios/` (index.html, manifest, sw.js con scope
-  `/formularios/`, css, js/engine, js/forms/acueducto/…), agregar `Disallow: /formularios/` a `public/robots.txt`, probar con
-  Playwright (Pixel 7 / iPhone 13, sin service worker) y verificar que `npm run build` copie la carpeta sin advertencias.
-- **Confirmado por Juan (29-nov), como valores de trabajo aproximados** (ni los 680 m ni los 500 m entre manholes son exactos):
-  reparto de equipos — E1 por MH-B 250 m hacia MH-C; E2 por MH-C 250 m hacia MH-B; E3 30 m de MH-B hacia MH-A y luego
-  150 m de MH-C hacia MH-D (2 informes) — y abscisas MH-A 0+000, MH-B 0+480, MH-C 0+980, MH-D 1+480. Van como valores
-  por defecto **editables en Ajustes**. Maqueta v2 aceptada: la próxima sesión arranca programando.
-- Git (29-nov): esta PC (Elizabeth) estaba al día con `origin/main`; si hay cambios en la PC juank, hacer `git push` allá y
-  `git pull` aquí antes de programar.
+- `index.html`, `manifest.webmanifest`, `sw.js` (alcance `/formularios/`, caché `formularios-solvers-v1.0.0`), `css/app.css`.
+- `js/`: `app.js` (rutas, inicio, lista, editor por pasos, ajustes y respaldo), `engine.js` (campos simples + «slots»),
+  `shared.js` (alta de informes, respaldo, personas/instrumentos), `storage.js` (localStorage `fs:*`), `photos.js` (IndexedDB
+  `formularios-solvers`, JPEG 1600 px), `ui.js`, `util.js`, `config.js` (`APP_VERSION`).
+- `js/forms/acueducto/`: `schema.js` (pasos, datos, cálculos de pantalla), `calc.js` (semáforo, plan, ritmo, abscisas),
+  `slots.js` (equipo, GPS, fotos del manhole, reparto, plan, registros, resumen), `registro.js` (progresiva, teclado propio de
+  espesores, fotos con posición, boquillas, defectos), `consolidado.js`, `pdf.js` (informe + consolidado), `svg.js`, `ajustes.js`.
+- `robots.txt` → `Disallow: /formularios/`; la app lleva `noindex`. No entra al sitemap.
+- Verificado (Playwright, Pixel 7 e iPhone 13): flujo completo (ajustes → nueva inspección → equipo → manhole con reparto,
+  GPS y foto → entrar → 5 registros con teclado, «sin lectura», foto, boquilla y defecto → cierre → PDF; consolidado con un
+  informe importado → PDF consolidado); sin errores de consola; sin scroll horizontal; axe WCAG A/AA sin violaciones en
+  inicio, lista, ajustes, consolidado y los 5 pasos; con service worker: 30 archivos en caché y funciona sin conexión.
+  `npm run build` sin advertencias (dist/formularios con 30 archivos).
+
+**Siguiente paso exacto:** Juan hace `git push` y prueba en su teléfono (instalar la app; probar cámara, GPS y compartir por
+WhatsApp, que Playwright no cubre). Luego, con sus comentarios: ajustar textos/campos, fijar umbrales del semáforo en Ajustes y
+medir el tiempo real por registro.
+
+**Para revisar con Juan:**
+- Rangos de aviso de gases en pantalla (solo aviso): O₂ 19,5–23,5 %, LEL < 10 %, H₂S < 10 ppm, CO < 25 ppm (`GAS_LIM` en `schema.js`).
+- Teclado: pasa solo a la siguiente posición al escribir 1 decimal (Ajustes permite 2 decimales si el medidor los da).
+- N° de inspección: correlativo por teléfono (IA-2026-001…), editable. Con varios teléfonos puede repetirse: conviene que
+  cada equipo lo ajuste o acordar un prefijo por teléfono.
+- «Duplicar» copia general, equipo y manhole, pero no gases, fotos ni registros (los gases se miden de nuevo).
+
+**Reglas al cambiar la app:** subir `VERSION` en `public/formularios/sw.js` y `APP_VERSION` en `js/config.js`; archivos nuevos →
+`ASSETS` de `sw.js`; si cambian claves de datos, subir `DATA_V` y adaptar `migrate()` en `schema.js` (los borradores viven en los
+teléfonos). Probar con `python -m http.server` sirviendo una carpeta que contenga `formularios/` (la app usa rutas relativas).
 
 ## Estado del sitio — 07-nov-2026 (fin de sesión 6)
 
@@ -209,3 +223,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-07 | 6 | Brochure PDF local (ignorado por git) con sección de limpiezas químicas / FCC, aprobado (v2). Web: servicio Limpieza química industrial y correo contacto@. |
 | 2026-11-07 | — | Verificación de repo, Pages, web (22 URL, enlaces, recursos, redirecciones) y DNS: todo OK. HANDOFF listo para la sesión 6. |
 | 2026-11-29 | 7 | Formularios SOLVERS: requisitos del formulario Inspección Acueducto, maquetas v1 y v2 aceptadas, especificación en `docs/formularios/`; reparto de equipos y abscisas confirmados como aproximados. Sin código aún. |
+| 2026-11-29 | 8 | Formularios SOLVERS v1.0.0: app en `public/formularios/` (Inspección Acueducto con registros, PDF y consolidado), `robots.txt` con `Disallow: /formularios/`; probada con Playwright y axe. |

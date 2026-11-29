@@ -64,6 +64,7 @@ solvers-web/
 ├── fuentes/brochure/       # brochure PDF y fotos extraídas (material crudo; no se publica)
 ├── brochure/              # brochure PDF propio + material CONFIDENCIAL — ignorado por git, solo local (ver brochure/README.md)
 ├── public/                 # CNAME, robots.txt, favicon(s), og-image.jpg, logo-solvers.png
+│   └── formularios/        #   app estática Formularios SOLVERS (PWA, sin build; ver abajo)
 ├── src/
 │   ├── assets/brand/       #   logos usados por el sitio
 │   ├── assets/fotos/<cat>/ #   fotos optimizadas por Astro (los collages del brochure ya están recortados)
@@ -83,6 +84,21 @@ Reglas:
 - Agregar fotos = copiarlas a `src/assets/fotos/<categoria>/` y referenciarlas en `src/data/` (ruta relativa a `fotos/`).
 - `fuentes/` nunca se enlaza desde el sitio.
 - `brochure/` está en `.gitignore`: nunca copiar su contenido a `src/`, `public/`, `docs/` ni `fuentes/` (el repo es público).
+
+## Formularios SOLVERS (`public/formularios/`)
+
+App de formularios de campo en **https://solversindustriales.com/formularios/** (HTML + CSS + JS con módulos ES, sin build;
+jsPDF en `vendor/`; PWA con `sw.js` de alcance `/formularios/`; datos solo en el teléfono: localStorage `fs:*` y fotos en IndexedDB).
+Especificación en `docs/formularios/`. Primer formulario: Inspección Acueducto (`js/forms/acueducto/`).
+
+- Astro la copia tal cual; no usa `href()`/`route()` ni `src/i18n` (es una app aparte, solo en español) y no entra al sitemap
+  (`robots.txt` → `Disallow: /formularios/`, `noindex`).
+- En cada cambio publicable: subir `VERSION` en `sw.js` **y** `APP_VERSION` en `js/config.js`; archivos nuevos → `ASSETS` de `sw.js`.
+- Compatibilidad: los informes viven en los teléfonos; si cambian claves, subir `DATA_V` y adaptar `migrate()` del formulario.
+- Nuevo formulario: carpeta `js/forms/<id>/` (copiar acueducto), registrarlo en `js/forms/registry.js`, sumar archivos a `ASSETS`.
+- Identidad: encabezado azul `#001B50` con el logo blanco y franja naranja; nunca el logo de letras negras sobre blanco en la app
+  (el PDF sí usa `img/logo-solvers.png`).
+- Probar: Playwright (Python) con `Pixel 7` / `iPhone 13`, `service_workers='block'`, sin errores de consola; descargar el PDF y mirarlo.
 
 ## Identidad visual
 

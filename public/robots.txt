@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /formularios/
 
 Sitemap: https://solversindustriales.com/sitemap-index.xml
