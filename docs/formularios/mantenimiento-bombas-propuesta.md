@@ -1,6 +1,7 @@
 # Formularios SOLVERS · Mantenimiento de bombas — propuesta de contenido
 
-Borrador v1 (30-11-2026, sesión 10): v0 ajustada con las respuestas de Juan (§0). **Sin código ni maqueta todavía.**
+Borrador v1 (30-11-2026, sesión 10): v0 ajustada con las respuestas de Juan (§0). Sin código todavía.
+**Maqueta (sesión 12):** `maqueta-mantenimiento-bombas.html`, con las preguntas para el papá de Juan al principio.
 La hoja se diseña desde cero para que el papá de Juan la revise en la maqueta y la adapte a su gusto.
 Investigación: API RP 697 (*Pump Repair*, 1.ª ed. 2023), API 610 / ISO 13709, API RP 686, API 682, ISO 10816-7 / 20816,
 ISO 21940-11, IEEE 43, normas PDVSA GA-201 (bombas centrífugas, remite a API 610) y GA-202 (desplazamiento positivo).

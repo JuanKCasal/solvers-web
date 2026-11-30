@@ -2,7 +2,40 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
-## Punto de partida — 30-nov-2026 (fin de sesión 11): Formularios SOLVERS v1.2.0 (estándar de formularios)
+## Punto de partida — 30-nov-2026 (fin de sesión 12): maqueta de Mantenimiento de bombas
+
+**Hecho (sesión 12):** Juan ya había subido la v1.2.0 (`main` = `origin/main` al empezar). Maqueta HTML
+`docs/formularios/maqueta-mantenimiento-bombas.html` (estilo de la de Acueducto; sin código de la app): 26 pantallas del teléfono
+y 4 páginas del PDF con un ejemplo inventado (bomba OH2 P-2101A, eje doblado, anillos gastados, rodamiento LA dañado):
+- Inicio con la tarjeta nueva; lista del formulario con ⚙ y la herramienta **Historial por TAG**; **índice de fases** (estado,
+  fecha y lugar Taller/Planta de cada una de las 16 fases).
+- Pasos: General (TAG con historial → precarga; **selector de perfil normativo**; interruptores de alcance), Equipo (aviso de
+  calibración vencida), Bomba (tipo → módulos), Sitio y desmontaje (pata coja por pata, tensión de tuberías, alineación
+  encontrada), Recepción, Desarme (ficha por componente), **Levantamiento del eje** (dibujo SVG a escala con cotas, tabla de
+  estaciones, gráfico de TIR encontrado/dejado; hoja de una estación con Ø a 0°/90°, ovalidad, conicidad), Mediciones
+  (tarjetas **anterior · encontrado · dejado** con criterio y fuente; hoja del anillo con 3 posiciones y cálculo de la holgura
+  contra la tabla API), END, Diagnóstico (lista armada sola con lo ✖), Reparación/repuestos/balanceo (desbalance permisible
+  calculado por ISO 21940-11), Ensamble/dejado, Pruebas (hidrostática), Montaje y alineación, Puesta en marcha (lecturas en el
+  tiempo), Cierre (causa probable, estado final, Generar PDF).
+- Historial por TAG (tendencia de la holgura del anillo entre reparaciones), Ajustes del formulario (perfiles y criterios con
+  fuente, tabla de holguras API, verificaciones Jet A-1, listas) y Ajustes generales con pulgadas/milésimas.
+- PDF: datos y resumen, recepción/desarme y eje, tabla de mediciones en mm con milésimas, END/reparaciones/balanceo/ensamble,
+  pruebas/alineación/arranque/cierre/normas usadas y muestra del anexo.
+- Arriba de la maqueta: **9 preguntas para el papá de Juan** (orden de fases, medidas del eje, filas de mediciones, criterios
+  «verificar», ¿amarillo además de ✔/✖?, calibración vencida avisar o bloquear, nombres de componentes y daños, torques, PDF).
+- Verificado (Playwright): sin errores de consola; las 4 páginas del PDF caben en A4; cálculos del ejemplo revisados
+  (holguras, milésimas, ovalidad, 1,5 × MAWP, desbalance permisible 188 g·mm).
+- Generador de la maqueta: scripts de Python de la sesión (no están en el repo); la maqueta es un HTML autocontenido.
+
+**Siguiente paso exacto (sesión 13):**
+1. Juan hace `git push`, abre la maqueta (doble clic en el archivo) y se la muestra a su papá; traer sus respuestas a las 9
+   preguntas y lo que quiera cambiar (fases, filas de mediciones, nombres, criterios).
+2. Con eso: ajustar la propuesta (`mantenimiento-bombas-propuesta.md`) y, si no hay cambios grandes, **programar el formulario**
+   en `public/formularios/js/forms/bomba/` (empezar por General, Equipo, Bomba, Eje y Mediciones; app v1.3.0).
+3. Pendientes de la sesión 11 que siguen abiertos: revisar en el teléfono que los manholes/umbrales siguen en ⚙ de Acueducto y
+   el Consolidado dentro de Acueducto; probar cámara, GPS y WhatsApp; umbrales del semáforo de Acueducto.
+
+## Sesión 11 (30-nov-2026): Formularios SOLVERS v1.2.0 (estándar de formularios)
 
 **Hecho (sesión 11):** programado el **estándar de formularios** (`docs/formularios/estandar-formularios.md`, §6 «Cómo quedó
 programado»). App **v1.2.0** (`VERSION` en `sw.js` y `APP_VERSION`; `ASSETS` + `js/ajustes.js` y `js/unidades.js`):
@@ -25,7 +58,7 @@ programado»). App **v1.2.0** (`VERSION` en `sw.js` y `APP_VERSION`; `ASSETS` + 
   de Acueducto, ajustes generales); sin scroll horizontal ni desbordes en tarjetas a 390 px; sin errores de consola;
   `npm run build` limpio (dist/formularios 32 archivos).
 
-**Siguiente paso exacto (sesión 12):**
+**Siguiente paso (sesión 12; el paso 2 se hizo en la sesión 12):**
 1. Juan hace `git push` y abre la app en el teléfono (recargar dos veces para que el service worker tome la v1.2.0). Revisar que
    sus manholes/umbrales siguen en ⚙ de Acueducto y que el Consolidado aparece dentro de Acueducto.
 2. **Maqueta HTML de Mantenimiento de bombas** (`docs/formularios/maqueta-mantenimiento-bombas.html`, estilo de la maqueta de
@@ -311,3 +344,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-29 | 9 | Formularios v1.1.0 tras la 1.ª prueba de Juan: aviso de horas al generar PDF, ritmo entre registros, defectos en cm (DATA_V 2), anexo fotográfico por proporción, eje X por paso y línea nominal, cédula con formato automático. Falta: umbrales del semáforo. |
 | 2026-11-30 | 10 | Propuesta de contenido de Mantenimiento de bombas (`docs/formularios/mantenimiento-bombas-propuesta.md`, v1 cerrada con las respuestas de Juan: perfiles normativos con Jet A-1, historial por TAG, milésimas, sin vibración en operación) y estándar de formularios (`docs/formularios/estandar-formularios.md`: ajustes en dos niveles, Consolidado dentro de Acueducto). Sin código. Siguiente: programar el estándar, luego la maqueta. |
 | 2026-11-30 | 11 | Formularios v1.2.0: estándar de formularios — ajustes generales y de cada formulario (⚙, declarativos, `fs:settings` → `forms.<id>` con migración y reglas de restauración), unidades mm/pulgadas (`js/unidades.js`), Consolidado dentro de Acueducto. Siguiente: maqueta de bombas. |
+| 2026-11-30 | 12 | Maqueta HTML de Mantenimiento de bombas (`docs/formularios/maqueta-mantenimiento-bombas.html`): 26 pantallas + 4 páginas de PDF, dibujo del eje a escala, tablas anterior/encontrado/dejado, historial por TAG, perfiles normativos; 9 preguntas para el papá de Juan. Siguiente: sus respuestas y programar el formulario. |
