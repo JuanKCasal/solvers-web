@@ -2,7 +2,50 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
-## Punto de partida — 29-nov-2026 (fin de sesión 9): Formularios SOLVERS v1.1.0 (ajustes tras la 1.ª prueba)
+## Punto de partida — 30-nov-2026 (fin de sesión 10): propuesta del formulario «Mantenimiento de bombas»
+
+**Hecho (sesión 10):** investigación (API RP 697, API 610, RP 686, API 682, ISO 10816-7, ISO 21940-11, IEEE 43, PDVSA GA-201/202)
+y **propuesta de contenido** en `docs/formularios/mantenimiento-bombas-propuesta.md` (sin código ni maqueta): alcance de contratista
+(decisiones finales en su §0), 15 fases, mediciones
+«encontrado/dejado» con criterio y fuente, **levantamiento del eje por estaciones con dibujo SVG a escala**, módulos por tipo
+(centrífuga OH/BB, vertical, sumergible; desplazamiento positivo en v2), PDF propuesto, perfiles normativos y valores de referencia (§5) y
+preguntas ya respondidas (§6).
+
+**Respuestas de Juan (30-11-2026), ya aplicadas en la propuesta (v1, §0):** v1 = centrífuga horizontal + vertical turbina +
+sumergible; unidad principal en Ajustes y el informe muestra mm y pulgadas; PDF interno sin firmas; alineación y arranque son
+habituales (garantía); desmontaje/montaje pueden o no estar incluidos; sin aprobación intermedia del cliente; **historial por TAG en
+el teléfono**; hoja desde cero para que su papá la adapte; **selector de norma** (perfiles API / Industria general / Agua /
+**Jet A-1** / Fabricante; §5).
+
+**Pedido nuevo de Juan (30-11-2026): ajustes en dos niveles + estándar de formularios.** Propuesta en
+`docs/formularios/estandar-formularios.md` (sin código): Ajustes generales en el inicio (personas, instrumentos, listas comunes,
+unidad principal, respaldo) y ajustes de cada formulario en su pantalla (botón ⚙ → `#/f/<id>/ajustes`); ajustes **declarativos**
+(`settings.defaults` + `sections` con campos `text/number/seg/list/table/check`), guardados en `fs:settings` → `forms.<id>` con
+migración de `acueducto`; estándar de pantallas, editor y PDF. Código hoy: `screenAjustes()` en `app.js` (≈ l. 324–470) y
+`forms/acueducto/ajustes.js` (render/mount/read); `DEFAULT_SETTINGS` y `getSettings()` en `storage.js`; `homeCards` (Consolidado)
+en `forms/acueducto/schema.js`.
+**Decidido por Juan:** el **Consolidado sale del inicio** y va dentro de la pantalla de Acueducto (debajo de «Nueva inspección»);
+el inicio muestra solo formularios. Ver «Siguiente paso exacto».
+
+**Respuestas a las 5 preguntas restantes (aplicadas en la propuesta, §0 y §6):** pulgadas en **milésimas** por defecto (cambiable a
+decimales en Ajustes) y siempre las dos unidades; perfil por defecto **API**; Jet A-1 = por lo general **plantas de suministro a
+aeropuertos**; historial **solo en el teléfono** con respaldo/recuperación; **no se mide vibración en operación** (balanceo en
+talleres externos: se anexan sus reportes o valores). La propuesta de bombas está cerrada en contenido.
+
+**Siguiente paso exacto (sesión 11):**
+1. Programar el **estándar de formularios** (`docs/formularios/estandar-formularios.md`): Ajustes generales en el inicio
+   (personas, instrumentos, listas comunes, unidad principal mm/pulg y formato de pulgadas, respaldo); ajustes de cada formulario
+   con botón ⚙ en su pantalla (`#/f/<id>/ajustes`); ajustes declarativos (`settings.defaults` + `sections`) en
+   `fs:settings` → `forms.<id>` con migración de `acueducto` (también al restaurar respaldos viejos); **Consolidado dentro de la
+   pantalla de Acueducto** (sale del inicio). Subir `VERSION` (sw.js) y `APP_VERSION`; probar con Playwright (Pixel 7, iPhone 13),
+   axe y sin scroll horizontal; `npm run build`.
+2. Luego, **maqueta HTML** de Mantenimiento de bombas (`docs/formularios/maqueta-mantenimiento-bombas.html`, estilo de la maqueta de
+   Acueducto) siguiendo `docs/formularios/mantenimiento-bombas-propuesta.md` v1 y el estándar, para que el papá de Juan la revise.
+3. Pendientes viejos: push de la v1.1.0 de Acueducto y umbrales del semáforo (sesión 9). Los valores de §5 de la propuesta marcados
+   «verificar» deben contrastarse con la norma.
+- Lo de esta sesión quedó en un commit local (`docs:`); falta que Juan haga `git push`.
+
+## Sesión 9 (29-nov-2026): Formularios SOLVERS v1.1.0 (ajustes tras la 1.ª prueba)
 
 **Hecho (sesión 9):** Juan probó la v1.0.0 en su teléfono (informe IA-2026-001, MH-B hacia MH-C, 4 registros, 2 fotos).
 Con sus comentarios se publicó la **v1.1.0** (`VERSION`/`APP_VERSION`; **`DATA_V` 2**, ahora en `calc.js` junto a `migrarDatos()`):
@@ -246,3 +289,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-29 | 7 | Formularios SOLVERS: requisitos del formulario Inspección Acueducto, maquetas v1 y v2 aceptadas, especificación en `docs/formularios/`; reparto de equipos y abscisas confirmados como aproximados. Sin código aún. |
 | 2026-11-29 | 8 | Formularios SOLVERS v1.0.0: app en `public/formularios/` (Inspección Acueducto con registros, PDF y consolidado), `robots.txt` con `Disallow: /formularios/`; probada con Playwright y axe. |
 | 2026-11-29 | 9 | Formularios v1.1.0 tras la 1.ª prueba de Juan: aviso de horas al generar PDF, ritmo entre registros, defectos en cm (DATA_V 2), anexo fotográfico por proporción, eje X por paso y línea nominal, cédula con formato automático. Falta: umbrales del semáforo. |
+| 2026-11-30 | 10 | Propuesta de contenido de Mantenimiento de bombas (`docs/formularios/mantenimiento-bombas-propuesta.md`, v1 cerrada con las respuestas de Juan: perfiles normativos con Jet A-1, historial por TAG, milésimas, sin vibración en operación) y estándar de formularios (`docs/formularios/estandar-formularios.md`: ajustes en dos niveles, Consolidado dentro de Acueducto). Sin código. Siguiente: programar el estándar, luego la maqueta. |
