@@ -1,6 +1,8 @@
 /* Service worker de Formularios SOLVERS (alcance /formularios/): deja la app disponible sin conexión.
-   IMPORTANTE: al publicar cambios, sube VERSION (y APP_VERSION en js/config.js). */
-const VERSION = 'v1.2.0';
+   IMPORTANTE: al publicar cambios, sube VERSION (y APP_VERSION en js/config.js); archivos nuevos → ASSETS.
+   Actualización: la app pide reg.update() al abrir, al volver a primer plano y cada 30 min; si sw.js cambió,
+   el nuevo se instala, toma el control (skipWaiting + clients.claim) y la app recarga sola (app.js). */
+const VERSION = 'v1.3.0';
 const CACHE = 'formularios-solvers-' + VERSION;
 
 const ASSETS = [
@@ -18,6 +20,8 @@ const ASSETS = [
   'js/photos.js',
   'js/ajustes.js',
   'js/unidades.js',
+  'js/equipo.js',
+  'js/pdfkit.js',
   'js/forms/registry.js',
   'js/forms/acueducto/schema.js',
   'js/forms/acueducto/calc.js',
@@ -27,6 +31,12 @@ const ASSETS = [
   'js/forms/acueducto/consolidado.js',
   'js/forms/acueducto/ajustes.js',
   'js/forms/acueducto/pdf.js',
+  'js/forms/bomba/schema.js',
+  'js/forms/bomba/calc.js',
+  'js/forms/bomba/ajustes.js',
+  'js/forms/bomba/eje.js',
+  'js/forms/bomba/mediciones.js',
+  'js/forms/bomba/pdf.js',
   'vendor/jspdf.umd.min.js',
   'img/logo-solvers-blanco.svg',
   'img/logo-solvers.png',
@@ -40,7 +50,9 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    // cache: 'reload' = pedir cada archivo a la red, sin la caché HTTP del navegador (GitHub Pages la deja 10 min):
+    // así la versión nueva no se instala con archivos viejos.
+    caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 

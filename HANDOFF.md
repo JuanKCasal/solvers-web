@@ -2,6 +2,52 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 14 (30-nov-2026): Formularios SOLVERS v1.3.0 — Mantenimiento de bombas (1.ª parte) y actualización forzada
+
+**Hecho (sesión 14):** formulario **Mantenimiento de bombas** en `public/formularios/js/forms/bomba/` (registrado en
+`registry.js`, archivos en `ASSETS`, app **v1.3.0**). Pasos programados: **General · Equipo · Bomba · Eje · Mediciones · Cierre**.
+- `calc.js`: catálogos, **perfiles normativos** (API por defecto, Industria, Agua, Jet A-1, Fabricante) con criterios de la
+  propuesta §5, catálogo de mediciones por tipo de bomba (`MED`: centrífuga horizontal, vertical turbina, sumergible), ajustes
+  ISO 286 (k5/j5/m5, H6/J6/H7), evaluación encontrado/dejado (`evalMed`, `medStats`) y cálculos del eje (`estStats`, `ejeStats`).
+- `eje.js`: **levantamiento del eje** por estaciones (función, Ø nominal, L, Ø a 0°/90° en 1 o 2 puntos → ovalidad, conicidad,
+  desgaste; TIR encontrado y dejado; estado superficial), **dibujo a escala** con cotas (SVG, mismo en el PDF) y gráfico de TIR.
+  Rodamiento: Ø contra k5 del nominal. TIR: sello → criterio de zona de sello; rosca/hombro sin criterio; resto → «TIR del eje».
+- `mediciones.js`: tarjetas **encontrado / dejado / criterio y fuente / ✔ ✖**; hoja por medición (anillos con 3 posiciones de
+  carcasa e impulsor → holgura y holgura mínima por la tabla API de ⚙ con «cambiar al doble»; asientos con Ø nominal y ajuste;
+  perpendicularidad con Ø del alojamiento; TIR tomado del eje si no se escribe; aislamiento MΩ; desequilibrio de devanados %).
+  **«Reemplazar criterio» por el del fabricante** en cada medición (el PDF dice «Fabricante»).
+- `ajustes.js` (⚙): perfil por defecto, **criterios por perfil** (campo `custom`, editable con fuente), **tabla de holguras API**
+  hasta 650 mm, prefijo `MB`, validez de calibración (12 meses), alineación/arranque encendidos por defecto; listas Plantas, Fluidos, Fabricantes.
+- `pdf.js`: datos generales, equipo (calibración vencida en rojo), bomba/accionador/servicio, eje (dibujo + tabla), mediciones en mm
+  con pulgadas entre paréntesis, cierre, normas y fuentes usadas, anexo fotográfico (fotos del eje).
+- Comunes nuevos: `js/equipo.js` (paso Equipo para todos; Acueducto lo usa; roles/tipos por formulario; **aviso de calibración
+  vencida, no bloquea**), `js/pdfkit.js` (kit de PDF sacado de Acueducto; `nota()` ahora parte líneas), motor con campos
+  `len` (longitud en unidad principal, `big` = Ø grandes en pulgadas con decimales), `multi` y `check`.
+- **Actualización forzada (pedido de Juan):** `sw.js` instala con `cache: 'reload'` (antes podía instalar la versión nueva con
+  archivos viejos de la caché HTTP de 10 min de GitHub Pages); `app.js` pide `reg.update()` al abrir, al volver a la app, al
+  recuperar conexión y cada 30 min, y recarga sola al cambiar de versión; Ajustes → «Versión de la app» → **Buscar actualización**.
+- Ejemplo: `docs/formularios/ejemplos/informe-ejemplo-bomba.json` (MB-EJEMPLO-001, P-2101A, 9 estaciones con 3 fuera,
+  10 mediciones con 4 fuera, 2 fotos «FOTO DE EJEMPLO», sin `settings`); generador `generar-ejemplo-bomba.py`.
+- Verificado (Playwright Pixel 7 e iPhone 13): restaurar el ejemplo 2 veces suma 1 informe y no toca ajustes/personas/contador;
+  los 6 pasos, hoja de estación y de medición, nuevo informe MB-2026-005 con equipo y estación; ⚙ guarda criterios; pulgadas;
+  PDF de bombas (2 págs.) y PDF de Acueducto (kit nuevo) revisados; axe WCAG A/AA 0 violaciones (inicio, lista, ajustes, ⚙ bombas,
+  6 pasos, hojas); sin scroll horizontal; sin errores de consola; con service worker: 40 archivos en caché, funciona sin
+  conexión y una versión nueva de `sw.js` se instala y recarga; `npm run build` limpio (dist/formularios 40 archivos).
+
+**Siguiente paso exacto (sesión 15):**
+1. Juan hace `git push`, abre la app en el teléfono (desde la v1.3.0 se actualiza sola; si no, Ajustes → Buscar actualización),
+   restaura `informe-ejemplo-bomba.json` y se lo muestra a su papá.
+2. Programar las fases que faltan, en este orden: **Sitio y desmontaje** (pata coja, tensión de tuberías, alineación encontrada),
+   **Recepción**, **Desarme** (ficha por componente), **END**, **Diagnóstico** (lista armada con lo ✖), **Reparación/repuestos/
+   balanceo**, **Pruebas**, **Montaje y alineación**, **Puesta en marcha** (encender pasos según `alcance`), y la herramienta
+   **Historial por TAG** (`form.tools`; precarga de la ficha y columna «anterior» en mediciones y eje; `evalMed` ya deja `ant: null`).
+3. Decisiones tomadas sin las respuestas del papá (todas cambiables en ⚙ o en `calc.js`): filas de mediciones de `MED`; anillos en
+   3 posiciones; sin amarillo (solo ✔/✖); calibración vencida solo avisa (`calMeses`); Ø nominal y longitudes del eje en mm
+   (Ø medidos en la unidad principal, pulgadas con decimales); TIR y holguras en milésimas si la unidad es pulgadas;
+   criterios «verificar» tal cual la propuesta §5; perfiles Industria y Agua copian los valores de API.
+4. Pendientes que siguen abiertos (sesión 11): en el teléfono, manholes/umbrales en ⚙ de Acueducto y Consolidado; cámara, GPS y
+   WhatsApp; umbrales del semáforo de Acueducto.
+
 ## Sesión 13 (30-nov-2026): informe de ejemplo de Acueducto para importar
 
 **Hecho (sesión 13):**
@@ -375,3 +421,5 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-30 | 10 | Propuesta de contenido de Mantenimiento de bombas (`docs/formularios/mantenimiento-bombas-propuesta.md`, v1 cerrada con las respuestas de Juan: perfiles normativos con Jet A-1, historial por TAG, milésimas, sin vibración en operación) y estándar de formularios (`docs/formularios/estandar-formularios.md`: ajustes en dos niveles, Consolidado dentro de Acueducto). Sin código. Siguiente: programar el estándar, luego la maqueta. |
 | 2026-11-30 | 11 | Formularios v1.2.0: estándar de formularios — ajustes generales y de cada formulario (⚙, declarativos, `fs:settings` → `forms.<id>` con migración y reglas de restauración), unidades mm/pulgadas (`js/unidades.js`), Consolidado dentro de Acueducto. Siguiente: maqueta de bombas. |
 | 2026-11-30 | 12 | Maqueta HTML de Mantenimiento de bombas (`docs/formularios/maqueta-mantenimiento-bombas.html`): 26 pantallas + 4 páginas de PDF, dibujo del eje a escala, tablas anterior/encontrado/dejado, historial por TAG, perfiles normativos; 9 preguntas para el papá de Juan. Siguiente: sus respuestas y programar el formulario. |
+| 2026-11-30 | 13 | «Restaurar respaldo» suma; informe de ejemplo de Acueducto para importar. |
+| 2026-11-30 | 14 | Formularios v1.3.0: Mantenimiento de bombas (General, Equipo, Bomba, Eje con dibujo a escala, Mediciones encontrado/dejado con criterios por perfil, Cierre y PDF), ejemplo importable, actualización forzada de la app. |

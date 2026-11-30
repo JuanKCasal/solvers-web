@@ -36,6 +36,8 @@ export const icon = {
   edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
   nozzle: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'),
   video: svg('<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>'),
+  pump: svg('<circle cx="10" cy="14" r="6"/><circle cx="10" cy="14" r="1.5"/><path d="M10 8V4h9v4M16 14h6"/>'),
+  refresh: svg('<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15"/>'),
   chart: svg('<path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/>')
 };
 

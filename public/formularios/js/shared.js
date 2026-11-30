@@ -71,7 +71,7 @@ export function initials(n) {
 }
 
 /** Hoja para crear/editar una persona. onSave(persona) */
-export function personaSheet(p, s, onSave, { allowDelete = true } = {}) {
+export function personaSheet(p, s, onSave, { allowDelete = true, roles = ROLES } = {}) {
   const isNew = !p;
   const x = p ? { ...p } : { id: uid(), nombre: '', cedula: '', rol: '' };
   const ced = parseCedula(x.cedula);
@@ -84,7 +84,7 @@ export function personaSheet(p, s, onSave, { allowDelete = true } = {}) {
           <div class="ced"><div class="seg" id="pcl" role="group" aria-label="Nacionalidad">${['V', 'E'].map((l) => `<button type="button" data-v="${l}" class="${ced.pref === l ? 'on' : ''}" aria-pressed="${ced.pref === l}">${l}</button>`).join('')}</div>
           <input id="pc" type="text" inputmode="numeric" value="${esc(grupoMiles(ced.dig))}" placeholder="12.345.678" autocomplete="off" aria-describedby="pch"></div>
           <small class="help" id="pch">Solo los números; los puntos se ponen solos.</small></div>
-        <div class="fld"><span class="lbl">Rol habitual</span><div class="chips" id="pr">${ROLES.map((r) => `<button type="button" class="chip sm${x.rol === r ? ' on' : ''}" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
+        <div class="fld"><span class="lbl">Rol habitual</span><div class="chips" id="pr">${[...new Set([...roles, x.rol].filter(Boolean))].map((r) => `<button type="button" class="chip sm${x.rol === r ? ' on' : ''}" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>
       </div>`,
     foot: `${!isNew && allowDelete ? `<button type="button" class="btn ghost danger-t" data-pdel>${icon.trash}</button>` : ''}<button type="button" class="btn ghost" data-sclose>Cancelar</button><button type="button" class="btn primary" data-ok>Guardar</button>`
   });
@@ -135,15 +135,15 @@ export function personaSheet(p, s, onSave, { allowDelete = true } = {}) {
 export const TIPOS_INSTR = ['Medidor de espesores UT', 'Odómetro de rueda', 'Cámara de video', 'Detector de gases', 'Cámara fotográfica', 'Linterna / iluminación'];
 
 /** Hoja para crear/editar un instrumento. onSave(instrumento) */
-export function instrumentoSheet(x0, s, onSave) {
+export function instrumentoSheet(x0, s, onSave, { tipos = TIPOS_INSTR } = {}) {
   const isNew = !x0;
   const x = x0 ? { ...x0 } : { id: uid(), tipo: '', modelo: '', serie: '', calibracion: '' };
   const { el, close } = openSheet({
     title: isNew ? 'Instrumento nuevo' : 'Editar instrumento',
     body: `
       <div class="grid">
-        <div class="fld"><span class="lbl">Tipo</span><div class="chips" id="it">${TIPOS_INSTR.map((t) => `<button type="button" class="chip sm${x.tipo === t ? ' on' : ''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-          <input id="itx" type="text" value="${esc(TIPOS_INSTR.includes(x.tipo) ? '' : x.tipo)}" placeholder="u otro tipo…"></div>
+        <div class="fld"><span class="lbl">Tipo</span><div class="chips" id="it">${tipos.map((t) => `<button type="button" class="chip sm${x.tipo === t ? ' on' : ''}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+          <input id="itx" type="text" value="${esc(tipos.includes(x.tipo) ? '' : x.tipo)}" placeholder="u otro tipo…"></div>
         <div class="fld half"><label class="lbl" for="im">Marca / modelo</label><input id="im" type="text" value="${esc(x.modelo)}"></div>
         <div class="fld half"><label class="lbl" for="is">Serie</label><input id="is" type="text" value="${esc(x.serie)}"></div>
         <div class="fld"><label class="lbl" for="ic">Fecha de calibración <small>(opcional)</small></label><input id="ic" type="date" value="${esc(x.calibracion)}"></div>

@@ -2,11 +2,14 @@
 // y los enlaza con los datos del informe. Las partes especiales de cada formulario
 // (listas, teclados, cálculos) van en «slots» que monta el propio formulario.
 //
-// Tipos de campo: text, date, time, number, chips, seg, textarea, heading, note, auto, slot.
+// Tipos de campo: text, date, time, number, len, chips, multi, seg, check, textarea, heading, note, auto, slot.
+// len = longitud que se escribe en la unidad principal y se guarda en mm (big: medida grande, pulgadas con decimales).
+// multi = botones de opción múltiple (guarda un arreglo). check = casilla (guarda true/false).
 // Las claves admiten puntos («gases.o2»).
 
 import { esc, getPath, setPath, nowHM } from './util.js';
 import { getSettings } from './storage.js';
+import { unidadCaptura, ETIQUETA, editarLen, leerLen, fmtLen } from './unidades.js';
 
 const val = (d, k) => esc(getPath(d, k) ?? '');
 const fid = (k) => 'f-' + String(k).replace(/\./g, '-');
@@ -37,6 +40,22 @@ const R = {
     const mode = f.int ? 'numeric' : 'decimal';
     const unit = f.unit ? `<span class="unit">${esc(f.unit)}</span>` : '';
     return wrap(f, `<div class="inp-unit"><input id="${fid(f.k)}" type="text" inputmode="${mode}" data-k="${esc(f.k)}" data-num="1" value="${val(d, f.k)}" placeholder="${esc(f.placeholder || '')}" enterkeyhint="next">${unit}</div>`);
+  },
+  len(f, d) {
+    const s = getSettings();
+    const mm = getPath(d, f.k);
+    const unit = `<span class="unit">${esc(ETIQUETA[unidadCaptura(s, f.big)])}</span>`;
+    const alt = `<small class="help" data-lenalt="${esc(f.k)}">${esc(fmtLen(mm, s, { big: f.big, decMm: f.big ? 1 : 3 }))}</small>`;
+    return wrap({ ...f, help: '' }, `<div class="inp-unit"><input id="${fid(f.k)}" type="text" inputmode="decimal" data-k="${esc(f.k)}" data-len="${f.big ? 'big' : '1'}" value="${esc(editarLen(mm, s, f.big))}" placeholder="${esc(f.placeholder || '')}" enterkeyhint="next">${unit}</div>${alt}${f.help ? `<small class="help">${esc(f.help)}</small>` : ''}`);
+  },
+  check(f, d) {
+    return `<div class="fld ${f.half ? 'half' : ''}"><label class="chk"><input type="checkbox" data-k="${esc(f.k)}" data-check="1" ${getPath(d, f.k) ? 'checked' : ''}> ${esc(f.label)}</label>${f.help ? `<small class="help">${esc(f.help)}</small>` : ''}</div>`;
+  },
+  multi(f, d) {
+    const cur = getPath(d, f.k);
+    const arr = Array.isArray(cur) ? cur : [];
+    const btns = f.options.map((o) => `<button type="button" class="chip${f.sm ? ' sm' : ''}${arr.includes(optV(o)) ? ' on' : ''}" aria-pressed="${arr.includes(optV(o))}" data-multi="${esc(f.k)}" data-v="${esc(optV(o))}">${esc(optL(o))}</button>`).join('');
+    return `<div class="fld ${f.half ? 'half' : ''}"><span class="lbl">${esc(f.label)}</span><div class="chips" role="group">${btns}</div>${f.help ? `<small class="help">${esc(f.help)}</small>` : ''}</div>`;
   },
   textarea(f, d) {
     return wrap(f, `<textarea id="${fid(f.k)}" data-k="${esc(f.k)}" rows="${f.rows || 3}" placeholder="${esc(f.placeholder || '')}">${val(d, f.k)}</textarea>`);
@@ -92,7 +111,14 @@ export function bindFields(root, d, onChange) {
   const onInput = (e) => {
     const t = e.target;
     if (!t.dataset.k || t.closest('[data-own]')) return;
-    setPath(d, t.dataset.k, t.value);
+    if (t.dataset.check) setPath(d, t.dataset.k, t.checked);
+    else if (t.dataset.len) {
+      const s = getSettings();
+      const big = t.dataset.len === 'big';
+      setPath(d, t.dataset.k, leerLen(t.value, s, big));
+      const alt = t.closest('.fld').querySelector('[data-lenalt]');
+      if (alt) alt.textContent = fmtLen(getPath(d, t.dataset.k), s, { big, decMm: big ? 1 : 3 });
+    } else setPath(d, t.dataset.k, t.value);
     if (t.dataset.otro) {
       t.parentElement.querySelectorAll(`[data-chip="${CSS.escape(t.dataset.k)}"]`).forEach((b) => b.classList.remove('on'));
     }
@@ -100,6 +126,19 @@ export function bindFields(root, d, onChange) {
   };
   const onClick = (e) => {
     if (e.target.closest('[data-own]')) return;
+    const mu = e.target.closest('[data-multi]');
+    if (mu) {
+      const k = mu.dataset.multi;
+      const cur = getPath(d, k);
+      const arr = Array.isArray(cur) ? [...cur] : [];
+      const i = arr.indexOf(mu.dataset.v);
+      if (i >= 0) arr.splice(i, 1); else arr.push(mu.dataset.v);
+      setPath(d, k, arr);
+      mu.classList.toggle('on', i < 0);
+      mu.setAttribute('aria-pressed', String(i < 0));
+      onChange(k);
+      return;
+    }
     const c = e.target.closest('[data-chip]');
     if (c) {
       const k = c.dataset.chip;

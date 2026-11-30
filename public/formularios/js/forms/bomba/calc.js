@@ -1,0 +1,360 @@
+// Mantenimiento de bombas · catálogos, criterios por perfil normativo y cálculos (sin interfaz).
+// Ver docs/formularios/mantenimiento-bombas-propuesta.md (§3.5, §3.6, §5) y la maqueta.
+// Longitudes: se guardan en mm (texto con coma, «0,95»); se escriben en la unidad principal (js/unidades.js).
+// Criterio resuelto = { min, max, maxExcl, fuente } en mm (o en la unidad de la medición si no es longitud).
+import { num, fmt } from '../../util.js';
+import { fmtLen } from '../../unidades.js';
+
+export const DATA_V = 1;
+
+export const TIPOS = [{ v: 'ch', l: 'Centrífuga horizontal' }, { v: 'vt', l: 'Vertical tipo turbina' }, { v: 'sum', l: 'Sumergible' }];
+export const tipoTxt = (v) => (TIPOS.find((x) => x.v === v) || {}).l || '';
+export const API_TIPOS = {
+  ch: ['OH1', 'OH2', 'OH3', 'OH4', 'OH5', 'OH6', 'BB1', 'BB2', 'BB3', 'BB4', 'BB5', 'No API'],
+  vt: ['VS1', 'VS2', 'VS3', 'VS4', 'VS5', 'VS6', 'VS7', 'No API'],
+  sum: ['No API']
+};
+
+export const PERFILES = [
+  { v: 'api', l: 'API (petróleo)', normas: 'API 610 / ISO 13709, API RP 697, API RP 686, API 682, PDVSA GA-201' },
+  { v: 'ind', l: 'Industria general', normas: 'ASME B73.1, ISO 5199, ANSI/HI 9.6.4, ISO 10816-7' },
+  { v: 'agua', l: 'Agua', normas: 'Normas del Hydraulic Institute (ANSI/HI 9.6.4), ISO 10816-7' },
+  { v: 'jet', l: 'Jet A-1', normas: 'API 610, API 682, EI 1540, JIG 2 (confirmar la especificación del cliente)' },
+  { v: 'oem', l: 'Fabricante', normas: 'Manual del fabricante (criterios cargados a mano)' }
+];
+export const perfilDe = (v) => PERFILES.find((p) => p.v === v) || PERFILES[0];
+
+export const ROLES_BOMBA = ['Supervisor', 'Mecánico', 'Ayudante', 'Inspector END', 'Electricista', 'Tornero'];
+export const TIPOS_INSTR_BOMBA = [
+  'Micrómetro de exteriores', 'Micrómetro de interiores / alexómetro', 'Comparador de carátula', 'Calibre / vernier', 'Galgas',
+  'Alineador láser', 'Termómetro infrarrojo', 'Megóhmetro', 'Torquímetro', 'Manómetro', 'Tacómetro'
+];
+export const SINTOMAS = ['Fuga de sello', 'Vibración', 'Ruido', 'Temperatura', 'Bajo caudal / presión', 'Se trabó', 'Consumo alto'];
+export const TRABAJOS = ['Preventivo', 'Correctivo', 'Por condición', 'Reacondicionamiento general'];
+export const CAUSAS = [
+  'Desalineación', 'Desbalance', 'Cavitación / NPSH insuficiente', 'Operación fuera del BEP', 'Falla de lubricación',
+  'Falla del sello o de su plan', 'Tensión de tuberías', 'Pata coja / base', 'Rodamiento mal montado', 'Corrosión / erosión',
+  'Sólidos', 'Desgaste normal'
+];
+export const ESTADO_FINAL = ['Apto', 'Apto con observaciones', 'No apto'];
+
+/* ---------------------------- Utilidades ---------------------------- */
+
+const nums = (arr) => (arr || []).map(num).filter((x) => x !== null);
+const mx = (a) => (a.length ? Math.max(...a) : null);
+const mn = (a) => (a.length ? Math.min(...a) : null);
+
+export function cumple(v, c) {
+  if (v === null || v === undefined || !c || c.pend) return null;
+  if (c.min !== undefined && c.min !== null && v < c.min - 1e-9) return false;
+  if (c.max !== undefined && c.max !== null && (c.maxExcl ? v >= c.max - 1e-9 : v > c.max + 1e-9)) return false;
+  return true;
+}
+
+/* ---------------------------- Ajustes ISO 286 (eje y alojamiento) ---------------------------- */
+// Desviaciones en µm por rango de Ø (mm): [hasta, inferior, superior]. Verificar contra ISO 286-2 si hay duda.
+export const AJUSTES = {
+  k5: [[18, 1, 9], [30, 2, 11], [50, 2, 13], [80, 2, 15], [120, 3, 18], [180, 3, 21], [250, 4, 24]],
+  j5: [[18, -3, 5], [30, -4, 5], [50, -5, 6], [80, -7, 6], [120, -9, 6], [180, -11, 7], [250, -13, 7]],
+  m5: [[18, 7, 15], [30, 8, 17], [50, 9, 20], [80, 11, 24], [120, 13, 28], [180, 15, 33], [250, 17, 37]],
+  H6: [[18, 0, 11], [30, 0, 13], [50, 0, 16], [80, 0, 19], [120, 0, 22], [180, 0, 25], [250, 0, 29], [315, 0, 32], [400, 0, 36]],
+  J6: [[18, -5, 6], [30, -5, 8], [50, -6, 10], [80, -6, 13], [120, -6, 16], [180, -7, 18], [250, -7, 22], [315, -7, 25]],
+  H7: [[18, 0, 18], [30, 0, 21], [50, 0, 25], [80, 0, 30], [120, 0, 35], [180, 0, 40], [250, 0, 46], [315, 0, 52], [400, 0, 57]]
+};
+export const AJ_EJE = ['k5', 'j5', 'm5'];
+export const AJ_ALOJ = ['H6', 'J6', 'H7'];
+
+/** Rango absoluto (mm) del Ø nominal con el ajuste dado, o null. */
+export function critAjuste(nom, aj) {
+  const t = AJUSTES[aj];
+  if (!t || nom === null || nom === undefined || nom <= 10) return null;
+  const r = t.find((x) => nom <= x[0]);
+  if (!r) return null;
+  return { min: nom + r[1] / 1000, max: nom + r[2] / 1000, aj };
+}
+
+/* ---------------------------- Mediciones (catálogo) ---------------------------- */
+// kind: anillo (Ø carcasa ×3 y Ø impulsor ×3 → holgura) · valor (una longitud) · perp (valor y Ø del alojamiento)
+//       asiento (Ø a 0° y 90° contra un ajuste ISO) · holgura2 (Ø interior − Ø eje) · tirEje (del levantamiento
+//       del eje si no se escribe) · num (otra unidad) · fases (3 resistencias → desequilibrio %)
+// Las filas que se muestran dependen del tipo de bomba (tipos). Pregunta abierta al papá de Juan: qué filas usa siempre.
+export const MED = [
+  { key: 'anilloDel', grupo: 'Anillos de desgaste', label: 'Anillo delantero (succión)', kind: 'anillo', tipos: ['ch', 'vt', 'sum'] },
+  { key: 'anilloTras', grupo: 'Anillos de desgaste', label: 'Anillo trasero', kind: 'anillo', tipos: ['ch'] },
+  { key: 'juegoAxial', grupo: 'Rotor y caja de sello', label: 'Juego axial del rotor', sub: 'rodamientos montados', kind: 'valor', tipos: ['ch', 'sum'] },
+  { key: 'radial', grupo: 'Rotor y caja de sello', label: 'Movimiento radial del eje', sub: 'levantando el extremo del acople', kind: 'valor', tipos: ['ch'] },
+  { key: 'tirSello', grupo: 'Rotor y caja de sello', label: 'TIR en la zona del sello', kind: 'tirEje', fn: ['sello'], tipos: ['ch', 'vt'] },
+  { key: 'tirAcople', grupo: 'Rotor y caja de sello', label: 'TIR en el extremo del acople', kind: 'tirEje', fn: ['acople'], tipos: ['ch'] },
+  { key: 'perpCaja', grupo: 'Rotor y caja de sello', label: 'Perpendicularidad de la cara de la caja de sello', kind: 'perp', tipos: ['ch'] },
+  { key: 'concCaja', grupo: 'Rotor y caja de sello', label: 'Concentricidad del alojamiento del sello', kind: 'valor', tipos: ['ch'] },
+  { key: 'asLA', grupo: 'Asientos de rodamientos', label: 'Asiento LA en el eje', kind: 'asiento', lado: 'eje', tipos: ['ch'] },
+  { key: 'asLOA', grupo: 'Asientos de rodamientos', label: 'Asiento LOA en el eje', kind: 'asiento', lado: 'eje', tipos: ['ch'] },
+  { key: 'alLA', grupo: 'Asientos de rodamientos', label: 'Alojamiento LA en la caja', kind: 'asiento', lado: 'aloj', tipos: ['ch'] },
+  { key: 'alLOA', grupo: 'Asientos de rodamientos', label: 'Alojamiento LOA en la caja', kind: 'asiento', lado: 'aloj', tipos: ['ch'] },
+  { key: 'impDiam', grupo: 'Impulsor', label: 'Ø exterior del impulsor', sub: 'comparar con el de placa', kind: 'valor', big: true, tipos: ['ch', 'vt', 'sum'] },
+  { key: 'tirImp', grupo: 'Impulsor', label: 'TIR en el asiento del impulsor', kind: 'tirEje', fn: ['impulsor'], tipos: ['ch'] },
+  { key: 'frontal', grupo: 'Impulsor', label: 'Holgura frontal impulsor–carcasa', sub: 'impulsor abierto o semiabierto', kind: 'valor', tipos: ['ch', 'sum'] },
+  { key: 'garganta', grupo: 'Impulsor', label: 'Buje de garganta', sub: 'holgura diametral', kind: 'holgura2', tipos: ['ch'] },
+  { key: 'bujTazon', grupo: 'Bujes y eje de línea', label: 'Bujes de tazón', sub: 'holgura diametral (el mayor)', kind: 'holgura2', tipos: ['vt'] },
+  { key: 'bujLinea', grupo: 'Bujes y eje de línea', label: 'Bujes de línea', sub: 'holgura diametral (el mayor)', kind: 'holgura2', tipos: ['vt'] },
+  { key: 'rectLinea', grupo: 'Bujes y eje de línea', label: 'Descentramiento del eje de línea', sub: 'el mayor, por tramo', kind: 'valor', tipos: ['vt'] },
+  { key: 'levante', grupo: 'Bujes y eje de línea', label: 'Levante (ajuste lateral) del impulsor', kind: 'valor', big: true, tipos: ['vt'] },
+  { key: 'motorJuego', grupo: 'Motor vertical', label: 'Juego axial del motor', kind: 'valor', tipos: ['vt'] },
+  { key: 'motorTir', grupo: 'Motor vertical', label: 'Descentramiento del eje del motor', sub: 'girando libre', kind: 'valor', tipos: ['vt'] },
+  { key: 'aislamiento', grupo: 'Motor sumergible', label: 'Resistencia de aislamiento a tierra', sub: 'megóhmetro', kind: 'num', unit: 'MΩ', tipos: ['sum'] },
+  { key: 'devanados', grupo: 'Motor sumergible', label: 'Resistencia de devanados por fase', sub: 'desequilibrio entre fases', kind: 'fases', unit: '%', tipos: ['sum'] }
+];
+export const medDe = (key) => MED.find((m) => m.key === key);
+export const medsDe = (tipo) => MED.filter((m) => m.tipos.includes(tipo || 'ch'));
+
+/* ---------------------------- Criterios por perfil ---------------------------- */
+// Valores por defecto de la propuesta §5 (Juan y su papá deben confirmar los marcados «verificar»).
+// Se editan en ⚙ (forms.bomba.criterios.<perfil>); un informe puede reemplazar uno con el del fabricante.
+const CRIT_API = {
+  anilloDel: { tabla: true, factor: '2', fuente: 'API 610 (mín.) · cambio al doble: H. Bloch' },
+  juegoAxial: { max: '0,13', fuente: 'Chesterton / John Crane' },
+  tirEje: { max: '0,025', fuente: 'API 610 (OH) · verificar' },
+  tirSello: { max: '0,05', fuente: 'John Crane IOM 588' },
+  tirAcople: { max: '0,025', fuente: 'API 610 · verificar' },
+  perpCaja: { porMm: '0,001', fuente: 'John Crane IOM 588 (0,001"/" de Ø)' },
+  concCaja: { max: '0,15', fuente: 'John Crane IOM 588' },
+  asLA: { ajuste: 'k5', fuente: 'ISO 286 · H. Bloch' },
+  alLA: { ajuste: 'H6', fuente: 'ISO 286 · H. Bloch' },
+  rectLinea: { max: '0,04', fuente: 'API 610 (VS: 0,04 mm por m) · verificar' },
+  motorJuego: { max: '0,125', fuente: 'API 610 (accionador vertical)' },
+  motorTir: { max: '0,025', fuente: 'API 610 (accionador vertical)' },
+  aislamiento: { min: '5', fuente: 'IEEE 43' }
+};
+const copia = (o) => JSON.parse(JSON.stringify(o));
+export const CRITERIOS_FABRICA = {
+  api: copia(CRIT_API),
+  ind: copia(CRIT_API),
+  agua: copia(CRIT_API),
+  jet: { ...copia(CRIT_API), tirAcople: { max: '0,025', fuente: 'UFGS 33 52 43.23 (combustible de aviación)' } },
+  oem: {}
+};
+/** Filas del editor de criterios (⚙). t: tipo de valor. */
+export const CRIT_FILAS = [
+  { key: 'anilloDel', l: 'Anillos de desgaste (tabla de holguras × factor de cambio)', t: 'tabla' },
+  { key: 'juegoAxial', l: 'Juego axial del rotor', t: 'max' },
+  { key: 'tirEje', l: 'TIR del eje (estaciones)', t: 'max' },
+  { key: 'tirSello', l: 'TIR en la zona del sello', t: 'max' },
+  { key: 'tirAcople', l: 'TIR en el extremo del acople', t: 'max' },
+  { key: 'perpCaja', l: 'Cara de la caja de sello (mm por mm de Ø)', t: 'porMm' },
+  { key: 'concCaja', l: 'Concentricidad del alojamiento del sello', t: 'max' },
+  { key: 'asLA', l: 'Asientos de rodamientos en el eje', t: 'ajuste', opts: AJ_EJE },
+  { key: 'alLA', l: 'Alojamientos de rodamientos', t: 'ajuste', opts: AJ_ALOJ },
+  { key: 'rectLinea', l: 'Eje de línea (vertical)', t: 'max' },
+  { key: 'motorJuego', l: 'Juego axial del motor vertical', t: 'max' },
+  { key: 'motorTir', l: 'Descentramiento del motor vertical', t: 'max' },
+  { key: 'aislamiento', l: 'Aislamiento del motor sumergible', t: 'min', unit: 'MΩ' }
+];
+// Mediciones que usan el criterio de otra fila (trasero = delantero, LOA = LA)
+const ALIAS = { anilloTras: 'anilloDel', asLOA: 'asLA', alLOA: 'alLA' };
+
+export const perfilInforme = (d, s) => d.perfil || (s.forms.bomba || {}).perfil || 'api';
+
+/** Criterio del perfil del informe (sin el reemplazo del fabricante), tal como está en ⚙. */
+export function critPerfil(key, d, s) {
+  const B = s.forms.bomba || {};
+  const perfil = perfilInforme(d, s);
+  const tabla = (B.criterios && B.criterios[perfil]) || CRITERIOS_FABRICA[perfil] || {};
+  return tabla[ALIAS[key] || key] || null;
+}
+
+/** Holgura mínima de anillos (mm) según el Ø del elemento giratorio y la tabla de ⚙. */
+export function holguraMin(dImp, s) {
+  const t = ((s.forms.bomba || {}).holguras || [])
+    .map((r) => ({ d: num(r.desde), h: num(r.holgura) })).filter((r) => r.d !== null && r.h !== null).sort((a, b) => a.d - b.d);
+  if (!t.length || dImp === null) return null;
+  let h = t[0].h;
+  for (const r of t) if (dImp >= r.d) h = r.h;
+  return h;
+}
+
+/** Criterio del perfil resuelto a { min, max, maxExcl, fuente } con los datos de la medición (m = valores). */
+export function critBase(key, d, s, m = {}) {
+  const c = critPerfil(key, d, s);
+  if (!c) return null;
+  const out = { fuente: c.fuente || '' };
+  if (c.tabla) {
+    if (m.dImp === null || m.dImp === undefined) return { ...out, pend: 'Falta el Ø del cuello del impulsor' };
+    const h = holguraMin(m.dImp, s);
+    if (h === null) return null;
+    out.min = h;
+    const f = num(c.factor);
+    if (f) { out.max = h * f; out.maxExcl = true; out.factor = f; }
+    out.dImp = m.dImp;
+    return out;
+  }
+  if (c.porMm) {
+    if (m.dAloj === null || m.dAloj === undefined) return { ...out, pend: 'Falta el Ø del alojamiento' };
+    out.max = num(c.porMm) * m.dAloj;
+    return out;
+  }
+  if (c.ajuste) {
+    const aj = m.ajuste || c.ajuste;
+    if (m.nom === null || m.nom === undefined) return { ...out, pend: 'Falta el Ø nominal', ajuste: aj };
+    const r = critAjuste(m.nom, aj);
+    return r ? { ...out, ...r, fuente: aj === c.ajuste ? out.fuente : 'ISO 286' } : null;
+  }
+  if (num(c.min) !== null) out.min = num(c.min);
+  if (num(c.max) !== null) out.max = num(c.max);
+  return out.min !== undefined || out.max !== undefined ? out : null;
+}
+
+/* ---------------------------- Eje por estaciones ---------------------------- */
+
+export const FUNCIONES = [
+  { v: 'acople', l: 'Acople', fill: '#e9eef7' }, { v: 'rodamiento', l: 'Rodamiento', fill: '#cfdcf2' },
+  { v: 'sello', l: 'Sello / camisa', fill: '#fde9cf' }, { v: 'impulsor', l: 'Impulsor', fill: '#e9eef7' },
+  { v: 'rosca', l: 'Rosca', fill: '#f4f6f9' }, { v: 'hombro', l: 'Hombro', fill: '#e9eef7' }, { v: 'tramo', l: 'Tramo', fill: '#f4f6f9' }
+];
+export const funcionDe = (v) => FUNCIONES.find((f) => f.v === v) || FUNCIONES[6];
+export const ESTADO_SUP = ['Bueno', 'Rayado', 'Picado', 'Desgaste por empaquetadura', 'Corrosión'];
+export const letra = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'Z' + (i - 25));
+
+/** Criterio de TIR de una estación según su función (sello → zona del sello; rosca y hombro → sin criterio). */
+export function critTirEst(e, d, s) {
+  if (e.funcion === 'rosca' || e.funcion === 'hombro') return null;
+  return critBase(e.funcion === 'sello' ? 'tirSello' : 'tirEje', d, s);
+}
+
+/** Cálculos de una estación: Ø mínimo, ovalidad, conicidad, desgaste y si está fuera de criterio. */
+export function estStats(e, d, s) {
+  const p = (e.p || []).filter((x) => x && (num(x.a0) !== null || num(x.a90) !== null));
+  const all = nums(p.flatMap((x) => [x.a0, x.a90]));
+  const ovs = p.map((x) => (num(x.a0) !== null && num(x.a90) !== null ? Math.abs(num(x.a0) - num(x.a90)) : null)).filter((x) => x !== null);
+  const prom = p.map((x) => { const a = nums([x.a0, x.a90]); return a.length ? a.reduce((q, w) => q + w, 0) / a.length : null; });
+  const nom = num(e.nom);
+  const dmin = mn(all);
+  const st = {
+    dmin, dmax: mx(all), oval: mx(ovs),
+    conic: prom.length > 1 && prom[0] !== null && prom[1] !== null ? Math.abs(prom[0] - prom[1]) : null,
+    desg: nom !== null && dmin !== null ? nom - dmin : null,
+    tir: num(e.tir), tirDej: num(e.tirDej), crit: critTirEst(e, d, s), ajuste: null, out: false, outDej: false, motivos: []
+  };
+  if (st.crit && cumple(st.tir, st.crit) === false) { st.out = true; st.motivos.push('TIR'); }
+  if (st.crit && cumple(st.tirDej, st.crit) === false) st.outDej = true;
+  if (e.funcion === 'rodamiento' && nom !== null) {
+    const aj = critAjuste(nom, e.ajuste || 'k5');
+    if (aj) {
+      st.ajuste = { ...aj, fuente: 'ISO 286' };
+      if (all.some((x) => cumple(x, aj) === false)) { st.out = true; st.motivos.push(`Ø fuera de ${aj.aj}`); }
+    }
+  }
+  return st;
+}
+
+export function ejeStats(d, s) {
+  const est = (d.eje && d.eje.est) || [];
+  const rows = est.map((e, i) => ({ e, i, L: letra(i), st: estStats(e, d, s) }));
+  const suma = est.reduce((a, e) => a + (num(e.L) || 0), 0);
+  return { rows, suma, out: rows.filter((r) => r.st.out).length, n: rows.length };
+}
+
+/* ---------------------------- Evaluación de mediciones ---------------------------- */
+
+/** Valor calculado de una medición en una etapa ('enc' | 'dej') y los datos que alimentan el criterio. */
+export function valorMed(m, x, etapa, d) {
+  const e = (x && x[etapa]) || {};
+  switch (m.kind) {
+    case 'anillo': {
+      const c = mx(nums(e.c));
+      const i = mn(nums(e.i));
+      return { v: c !== null && i !== null ? c - i : null, dImp: i, det: c !== null && i !== null ? { c, i } : null };
+    }
+    case 'perp': return { v: num(e.v), dAloj: num(x && x.dAloj) };
+    case 'asiento': {
+      const a = nums([e.a0, e.a90]);
+      return { v: mn(a), vMax: mx(a), oval: a.length === 2 ? Math.abs(a[0] - a[1]) : null, nom: num(x && x.nom), ajuste: x && x.ajuste, all: a };
+    }
+    case 'holgura2': {
+      const c = num(e.c);
+      const ej = num(e.e);
+      return { v: c !== null && ej !== null ? c - ej : null };
+    }
+    case 'tirEje': {
+      if (num(e.v) !== null) return { v: num(e.v) };
+      const est = ((d.eje && d.eje.est) || []).map((q, i) => ({ q, i })).filter(({ q }) => m.fn.includes(q.funcion));
+      const vals = est.map(({ q, i }) => ({ v: num(etapa === 'dej' ? q.tirDej : q.tir), L: letra(i) })).filter((y) => y.v !== null);
+      if (!vals.length) return { v: null };
+      const top = vals.reduce((a, b) => (b.v > a.v ? b : a));
+      return { v: top.v, deEje: top.L };
+    }
+    case 'fases': {
+      const r = nums([e.r1, e.r2, e.r3]);
+      if (r.length < 2) return { v: null };
+      const avg = r.reduce((a, b) => a + b, 0) / r.length;
+      return { v: avg ? ((Math.max(...r) - Math.min(...r)) / avg) * 100 : null, r };
+    }
+    default: return { v: num(e.v) };
+  }
+}
+
+/** Criterio que se usa: el del fabricante cargado en el informe (si se reemplazó) o el del perfil. */
+export function critMed(m, x, val, d, s) {
+  const o = x && x.crit;
+  if (o && (num(o.min) !== null || num(o.max) !== null)) {
+    const c = { fuente: o.fuente || 'Fabricante', fab: true };
+    if (num(o.min) !== null) c.min = num(o.min);
+    if (num(o.max) !== null) c.max = num(o.max);
+    return c;
+  }
+  return critBase(m.key, d, s, val);
+}
+
+/** Evaluación completa: valores encontrado/dejado, criterio y resultado de cada etapa. */
+export function evalMed(m, d, s) {
+  const x = (d.med || {})[m.key] || {};
+  const enc = valorMed(m, x, 'enc', d);
+  const dej = valorMed(m, x, 'dej', d);
+  const base = m.kind === 'anillo' && enc.dImp === null ? dej : enc;
+  const c = critMed(m, x, base, d, s);
+  const res = (val) => {
+    if (m.kind === 'asiento' && val.all && val.all.length) return val.all.every((q) => cumple(q, c) !== false) ? cumple(val.v, c) : false;
+    return cumple(val.v, c);
+  };
+  return { m, x, enc, dej, c, rEnc: res(enc), rDej: res(dej), ant: null };
+}
+
+export function medStats(d, s) {
+  const rows = medsDe(d.bomba && d.bomba.tipo).map((m) => evalMed(m, d, s));
+  return {
+    rows,
+    n: rows.filter((r) => r.enc.v !== null).length,
+    nDej: rows.filter((r) => r.dej.v !== null).length,
+    out: rows.filter((r) => r.rEnc === false).length,
+    outDej: rows.filter((r) => r.rDej === false).length
+  };
+}
+
+/* ---------------------------- Textos ---------------------------- */
+
+const esLong = (m) => !m || (m.kind !== 'num' && m.kind !== 'fases');
+
+/** Valor de una medición en texto (dos unidades si es longitud). */
+export function valTxt(v, m, s, o = {}) {
+  if (v === null || v === undefined) return '';
+  if (!esLong(m)) return `${fmt(v, 1)} ${m.unit}`;
+  const big = !!(m && (m.big || m.kind === 'asiento'));
+  return fmtLen(v, s, { big, decMm: m && m.big ? 2 : 3, ...o });
+}
+/** Número en mm (3 decimales, o 2 si es medida grande). */
+export const mmTxt = (v, big = false) => (v === null || v === undefined ? '' : fmt(v, big ? 2 : 3, big ? 1 : 2));
+
+/** Criterio en texto corto: «≤ 0,130 mm», «mín. 0,430 · cambiar ≥ 0,860», «k5 50,002–50,013». */
+export function critTxt(c, m, s, { mm = false } = {}) {
+  if (!c) return 'Sin criterio';
+  if (c.pend) return c.pend + (c.ajuste ? ` (${c.ajuste})` : '');
+  const u = !esLong(m) ? ` ${m.unit}` : '';
+  const f = (v) => (u ? fmt(v, 2) + u : mm ? mmTxt(v) : fmtLen(v, s, { ambas: false }));
+  if (c.aj) return `${c.aj}: ${mmTxt(c.min)}–${mmTxt(c.max)}${mm ? '' : ' mm'}`;
+  if (c.maxExcl && c.min !== undefined) return `mín. ${f(c.min)} · cambiar ≥ ${f(c.max)}`;
+  if (c.min !== undefined && c.max !== undefined) return `${f(c.min)}–${f(c.max)}`;
+  if (c.max !== undefined) return `≤ ${f(c.max)}`;
+  return `≥ ${f(c.min)}`;
+}
+
+export const resTxt = (r) => (r === true ? '✔' : r === false ? '✖' : '');
+export const resCls = (r) => (r === true ? 'lv0' : r === false ? 'lv2' : '');

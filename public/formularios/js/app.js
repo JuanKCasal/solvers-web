@@ -129,7 +129,7 @@ function screenList(form) {
         <span class="item-ed">Editado ${fechaHoraVE(r.updated)}</span>
       </a>
       <div class="item-acts">
-        <button class="icon-btn" data-dup="${esc(r.id)}" aria-label="Duplicar: nuevo informe con el mismo equipo y manhole" title="Duplicar (mismo equipo y manhole)">${icon.copy}</button>
+        <button class="icon-btn" data-dup="${esc(r.id)}" aria-label="${esc(form.dupLabel || 'Duplicar: nuevo informe con los mismos datos de partida')}" title="Duplicar">${icon.copy}</button>
         <button class="icon-btn danger" data-del="${esc(r.id)}" aria-label="Eliminar informe" title="Eliminar">${icon.trash}</button>
       </div>
     </article>`;
@@ -154,7 +154,7 @@ function screenList(form) {
       ${tools ? `<div class="tools">${tools}</div>` : ''}
       ${bor.length ? `<h2 class="list-t">Borradores</h2>${bor.map(item).join('')}` : ''}
       ${fin.length ? `<h2 class="list-t">Con PDF</h2>${fin.map(item).join('')}` : ''}
-      ${recs.length ? `<p class="help">${esc(form.dupHelp || 'El ícono de copiar crea otro informe con los mismos datos de partida.')}</p>` : '<p class="empty">Aún no hay inspecciones en este teléfono. Toca el botón de arriba para empezar.</p>'}
+      ${recs.length ? `<p class="help">${esc(form.dupHelp || 'El ícono de copiar crea otro informe con los mismos datos de partida.')}</p>` : `<p class="empty">Aún no hay ${esc(form.emptyName || 'informes')} en este teléfono. Toca el botón de arriba para empezar.</p>`}
     </main>`;
 
   document.getElementById('btnNew').onclick = () => {
@@ -414,10 +414,16 @@ function screenAjustes() {
           <input type="file" id="bkFile" accept="application/json,.json" hidden>
         </div>
       </section>
+      <section class="card">
+        <h2>Versión de la app</h2>
+        <p class="help">Este teléfono tiene la versión <b>${APP_VERSION}</b>. La app busca versiones nuevas sola al abrirla y al volver a ella; si no se actualiza, toca el botón.</p>
+        <button type="button" class="btn ghost full" id="ajUpd">${icon.refresh} Buscar actualización</button>
+      </section>
       <p class="foot">Versión ${APP_VERSION} · <span id="persist"></span></p>
     </main>`;
 
   const root = document.getElementById('aj');
+  document.getElementById('ajUpd').onclick = () => forzarActualizacion();
   const uni = document.getElementById('ajUni');
   mountSettings(uni, UNIDADES_DEF, s.unidades, s);
 
@@ -454,13 +460,18 @@ function screenAjustes() {
     saveSettings(fresh);
     redrawLists();
   };
-  document.getElementById('ajPerAdd').onclick = () => personaSheet(null, s, savePeople);
-  document.getElementById('ajInsAdd').onclick = () => instrumentoSheet(null, s, savePeople);
+  // roles y tipos de instrumento de todos los formularios
+  const roles = [...new Set(FORMS.flatMap((f) => f.roles || []))];
+  const tipos = [...new Set(FORMS.flatMap((f) => f.tiposInstr || []))];
+  const optP = roles.length ? { roles } : {};
+  const optI = tipos.length ? { tipos } : {};
+  document.getElementById('ajPerAdd').onclick = () => personaSheet(null, s, savePeople, optP);
+  document.getElementById('ajInsAdd').onclick = () => instrumentoSheet(null, s, savePeople, optI);
   root.addEventListener('click', (e) => {
     const pe = e.target.closest('[data-pedit]');
-    if (pe) personaSheet(s.personas.find((p) => p.id === pe.dataset.pedit), s, savePeople);
+    if (pe) personaSheet(s.personas.find((p) => p.id === pe.dataset.pedit), s, savePeople, optP);
     const ie = e.target.closest('[data-iedit]');
-    if (ie) instrumentoSheet(s.instrumentos.find((x) => x.id === ie.dataset.iedit), s, savePeople);
+    if (ie) instrumentoSheet(s.instrumentos.find((x) => x.id === ie.dataset.iedit), s, savePeople, optI);
   });
 
   document.getElementById('bkDown').onclick = async () => {
@@ -578,14 +589,55 @@ window.addEventListener('beforeinstallprompt', (e) => {
   renderInstall();
 });
 
+// Actualizaciones: el teléfono no revisa sw.js mientras la app instalada sigue abierta o en segundo plano.
+// Por eso se pide reg.update() al abrir, al volver a primer plano y cada 30 min; si hay versión nueva se
+// instala sola, toma el control y la app recarga (controllerchange). Ajustes → «Buscar actualización» lo fuerza.
+let swReg = null;
+let lastCheck = 0;
+function buscarActualizacion(force = false) {
+  if (!swReg || (!force && Date.now() - lastCheck < 60000)) return Promise.resolve();
+  lastCheck = Date.now();
+  return swReg.update().catch((e) => console.warn('SW update', e));
+}
+
+/** Versión publicada (lee VERSION de sw.js sin caché). */
+async function versionPublicada() {
+  try {
+    const t = await (await fetch('sw.js', { cache: 'no-store' })).text();
+    const m = /VERSION\s*=\s*'v?([\d.]+)'/.exec(t);
+    return m ? m[1] : null;
+  } catch { return null; }
+}
+
+/** Botón «Buscar actualización» de Ajustes: fuerza la revisión y, si hace falta, recarga. */
+export async function forzarActualizacion() {
+  if (!('serviceWorker' in navigator) || !swReg) { location.reload(); return; }
+  toast('Buscando actualización…');
+  await buscarActualizacion(true);
+  const pub = await versionPublicada();
+  if (pub && pub !== APP_VERSION) {
+    toast(`Instalando la versión ${pub}…`, 3000);
+    // si en 8 s no tomó el control (navegador lento), recargar igual: la versión nueva ya quedó en caché
+    setTimeout(() => location.reload(), 8000);
+  } else if (pub) toast(`Ya tienes la última versión (${APP_VERSION})`);
+  else toast('Sin conexión: no se pudo revisar', 3000);
+}
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((r) => { swReg = r; buscarActualizacion(true); })
+      .catch((e) => console.warn('SW', e));
   });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') buscarActualizacion(); });
+  window.addEventListener('online', () => buscarActualizacion(true));
+  setInterval(() => buscarActualizacion(), 30 * 60000);
   let refreshing = false;
-  const hadController = !!navigator.serviceWorker.controller;
+  // la primera toma de control (primera instalación) no recarga; las siguientes (versión nueva) sí
+  let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || refreshing) return;
+    if (!hadController) { hadController = true; return; }
+    if (refreshing) return;
     refreshing = true;
     toast('App actualizada. Recargando…', 1500);
     setTimeout(() => location.reload(), 1200);

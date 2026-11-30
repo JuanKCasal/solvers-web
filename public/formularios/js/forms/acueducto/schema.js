@@ -11,6 +11,7 @@ import { screenRegistro, abrirRegistro } from './registro.js';
 import { screenConsolidado, consolidadoCard } from './consolidado.js';
 import { settingsAcueducto } from './ajustes.js';
 import { generarPdfInforme } from './pdf.js';
+import { ROLES, TIPOS_INSTR } from '../../shared.js';
 
 // Alarmas habituales de los detectores de gases (espacios confinados). Solo avisan en pantalla.
 export const GAS_LIM = { o2: [19.5, 23.5], lel: 10, h2s: 10, co: 25 };
@@ -108,6 +109,10 @@ const form = {
   newLabel: 'Nueva inspección',
   dupHelp: 'El ícono de copiar crea otra inspección con el mismo equipo y manhole (por ejemplo, para el otro sentido).',
   dupToast: 'Nueva inspección: mismo equipo y manhole',
+  dupLabel: 'Duplicar: nueva inspección con el mismo equipo y manhole',
+  emptyName: 'inspecciones',
+  roles: ROLES,
+  tiposInstr: TIPOS_INSTR,
 
   get sections() { return buildSections(getSettings()); },
 

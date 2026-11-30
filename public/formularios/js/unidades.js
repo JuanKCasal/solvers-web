@@ -6,11 +6,14 @@ import { num, fmt } from './util.js';
 
 export const MM_POR_PULG = 25.4;
 
-/** Unidad principal de captura: 'mm', 'mils' (milésimas de pulgada) o 'in' (pulgadas con decimales). */
-export function unidadCaptura(s) {
+/**
+ * Unidad principal de captura: 'mm', 'mils' (milésimas de pulgada) o 'in' (pulgadas con decimales).
+ * big = medida grande (Ø de impulsor, longitudes del eje): en pulgadas va siempre con decimales, no en milésimas.
+ */
+export function unidadCaptura(s, big = false) {
   const u = (s && s.unidades) || {};
   if (u.longitud !== 'in') return 'mm';
-  return u.pulgadas === 'dec' ? 'in' : 'mils';
+  return big || u.pulgadas === 'dec' ? 'in' : 'mils';
 }
 
 export const ETIQUETA = { mm: 'mm', mils: 'milésimas', in: 'pulg' };
@@ -43,11 +46,11 @@ export function fmtU(v, u, dec = DEC[u]) {
  * Longitud guardada en mm → texto en las dos unidades, primero la principal.
  * fmtLen('0,25', s) → «0,25 mm (9,8 milésimas)» o «9,8 milésimas (0,25 mm)».
  */
-export function fmtLen(mm, s, { decMm = 3, ambas = true } = {}) {
+export function fmtLen(mm, s, { decMm = 3, ambas = true, big = false } = {}) {
   const v = num(mm);
   if (v === null) return '';
-  const u = unidadCaptura(s);
-  const pulg = s && s.unidades && s.unidades.pulgadas === 'dec' ? 'in' : 'mils';
+  const u = unidadCaptura(s, big);
+  const pulg = big || (s && s.unidades && s.unidades.pulgadas === 'dec') ? 'in' : 'mils';
   const enMm = fmtU(v, 'mm', decMm);
   const enIn = fmtU(desdeMm(v, pulg), pulg);
   if (!ambas) return u === 'mm' ? enMm : fmtU(desdeMm(v, u), u);
@@ -55,16 +58,16 @@ export function fmtLen(mm, s, { decMm = 3, ambas = true } = {}) {
 }
 
 /** Texto escrito por el usuario en la unidad principal → mm como texto con coma («9,525»), o '' si está vacío. */
-export function leerLen(txt, s) {
+export function leerLen(txt, s, big = false) {
   const v = num(txt);
   if (v === null) return '';
-  return fmt(aMm(v, unidadCaptura(s)), 4);
+  return fmt(aMm(v, unidadCaptura(s, big)), 4);
 }
 
 /** mm guardados → texto para un campo de captura en la unidad principal (sin la unidad). */
-export function editarLen(mm, s) {
+export function editarLen(mm, s, big = false) {
   const v = num(mm);
   if (v === null) return '';
-  const u = unidadCaptura(s);
+  const u = unidadCaptura(s, big);
   return fmt(desdeMm(v, u), DEC[u]);
 }

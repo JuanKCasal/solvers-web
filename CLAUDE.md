@@ -89,11 +89,13 @@ Reglas:
 
 App de formularios de campo en **https://solversindustriales.com/formularios/** (HTML + CSS + JS con módulos ES, sin build;
 jsPDF en `vendor/`; PWA con `sw.js` de alcance `/formularios/`; datos solo en el teléfono: localStorage `fs:*` y fotos en IndexedDB).
-Especificación en `docs/formularios/`. Primer formulario: Inspección Acueducto (`js/forms/acueducto/`).
+Especificación en `docs/formularios/`. Formularios: Inspección Acueducto (`js/forms/acueducto/`) y Mantenimiento de bombas
+(`js/forms/bomba/`, en construcción por fases). Comunes: `js/equipo.js` (paso Equipo), `js/pdfkit.js` (encabezado, tablas y pie del PDF).
 
 - Astro la copia tal cual; no usa `href()`/`route()` ni `src/i18n` (es una app aparte, solo en español) y no entra al sitemap
   (`robots.txt` → `Disallow: /formularios/`, `noindex`).
 - En cada cambio publicable: subir `VERSION` en `sw.js` **y** `APP_VERSION` en `js/config.js`; archivos nuevos → `ASSETS` de `sw.js`.
+  La app busca la versión nueva sola (al abrir, al volver y cada 30 min) y recarga; Ajustes → «Buscar actualización» la fuerza.
 - Compatibilidad: los informes viven en los teléfonos; si cambian claves, subir `DATA_V` y adaptar `migrate()` del formulario.
 - Nuevo formulario: carpeta `js/forms/<id>/` (copiar acueducto), registrarlo en `js/forms/registry.js`, sumar archivos a `ASSETS`.
 - **Estándar** (`docs/formularios/estandar-formularios.md`): ajustes en dos niveles — generales en `#/ajustes` (personas, instrumentos,
