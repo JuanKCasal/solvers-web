@@ -157,6 +157,8 @@ npm run preview
   git se ejecuta desde ahí con identidad local `Juan Casal <casaljuanc@gmail.com>`.
 - Si Git para Windows reclama "dubious ownership": `git config --global --add safe.directory C:/dev/solvers-web`.
 - Claude no puede hacer `git push` (no tiene credenciales): hace commit local y Juan ejecuta `git push` en PowerShell.
+  **Siempre** darle a Juan los comandos exactos de PowerShell al final (pedido de Juan, 30-11-2026):
+  `cd C:\dev\solvers-web` · `git status` · `git log --oneline -3` · `git push`.
 - Si un commit hecho por Claude deja archivos `.lock` en `.git`, pedir permiso de borrado de la carpeta y limpiarlos.
 - **Navegadores:** hay dos Chrome con Claude in Chrome — Browser 1 = GitHub (casaljuanc@gmail.com) y Browser 2 =
   presidencia@solversindustriales.com (Workspace, Squarespace DNS, Search Console). Ver tabla en `HANDOFF.md`.
