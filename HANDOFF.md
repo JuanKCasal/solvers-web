@@ -2,6 +2,23 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 13 (30-nov-2026): informe de ejemplo de Acueducto para importar
+
+**Hecho (sesión 13):**
+- **«Restaurar respaldo» SUMA, no reemplaza** (`restoreBackup()` en `js/shared.js`): informes por `id` (se agrega si no existe;
+  si existe, solo se sobrescribe si el del archivo tiene `updated` más reciente); fotos por `id`; personas, instrumentos y listas se
+  unen; ajustes de cada formulario solo ganan si `edited.<id>` del archivo es más reciente; contadores: el mayor. Nada se borra.
+- **Informe de ejemplo** `docs/formularios/ejemplos/informe-ejemplo-acueducto.json` (IA-EJEMPLO-001, Equipo 1, MH-B → MH-C,
+  19 registros de 0+000 a 0+240 con 2 por hallazgo, S/L por agua y lodo, 2 boquillas, 4 defectos, 21 fotos de relleno marcadas
+  «FOTO DE EJEMPLO», gases, GPS, 6 participantes y 4 instrumentos «Ejemplo», cierre completo). **Sin `settings`**: al restaurarlo no
+  toca ajustes, personas, instrumentos, listas ni contadores. Generador: `generar-ejemplo-acueducto.py` (misma carpeta; Python + Pillow).
+- Verificado (Playwright Pixel 7 e iPhone 13, con ajustes e informe previos simulados): suma 1 informe y 21 fotos, ajustes idénticos,
+  restaurar dos veces no duplica, los 5 pasos y un registro abren bien, PDF de 6 págs.; sin errores de consola; sin scroll horizontal.
+- Ojo: el ejemplo entra al **Consolidado** (los informes propios entran solos): excluirlo ahí o eliminarlo al terminar de probar.
+
+**Siguiente paso:** igual que el de la sesión 12 (abajo). **Cuando se programe Bombas** (`js/forms/bomba/`), hacer su JSON de ejemplo
+con un generador gemelo (sin `settings`) y probarlo con la misma prueba de restauración.
+
 ## Punto de partida — 30-nov-2026 (fin de sesión 12): maqueta de Mantenimiento de bombas
 
 **Hecho (sesión 12):** Juan ya había subido la v1.2.0 (`main` = `origin/main` al empezar). Maqueta HTML
