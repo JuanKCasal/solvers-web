@@ -16,8 +16,21 @@ Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo,
   restaurar dos veces no duplica, los 5 pasos y un registro abren bien, PDF de 6 págs.; sin errores de consola; sin scroll horizontal.
 - Ojo: el ejemplo entra al **Consolidado** (los informes propios entran solos): excluirlo ahí o eliminarlo al terminar de probar.
 
-**Siguiente paso:** igual que el de la sesión 12 (abajo). **Cuando se programe Bombas** (`js/forms/bomba/`), hacer su JSON de ejemplo
-con un generador gemelo (sin `settings`) y probarlo con la misma prueba de restauración.
+- Subido a GitHub (`9fd7fac`).
+
+**Siguiente paso exacto (sesión 14) — decidido por Juan el 30-11-2026: programar Bombas YA, sin esperar las respuestas de su papá.**
+1. Programar el formulario **Mantenimiento de bombas** en `public/formularios/js/forms/bomba/` tal como está en la maqueta
+   (`docs/formularios/maqueta-mantenimiento-bombas.html`) y la propuesta (`mantenimiento-bombas-propuesta.md`), siguiendo el estándar
+   (`estandar-formularios.md`): copiar la estructura de `forms/acueducto/`, registrarlo en `js/forms/registry.js`, archivos a `ASSETS`
+   de `sw.js`, app **v1.3.0** (`VERSION` + `APP_VERSION`). Empezar por General, Equipo, Bomba, Eje y Mediciones; seguir con las
+   demás fases si alcanza (el HANDOFF de cada sesión dice hasta dónde llegó).
+2. Las 9 preguntas para el papá de Juan (arriba de la maqueta) siguen **abiertas**: donde la maqueta proponía algo, programarlo así y
+   dejarlo fácil de cambiar (preferir que viva en `schema.settings`/ajustes del formulario y no fijo en el código). Anotar aquí cada
+   punto que dependa de sus respuestas.
+3. Al terminar: JSON de ejemplo de Bombas con un generador gemelo de `docs/formularios/ejemplos/generar-ejemplo-acueducto.py`
+   (sin `settings`) y la misma prueba de restauración (suma, no toca ajustes, sin duplicar) + PDF.
+4. Pendientes que siguen abiertos (sesión 11): en el teléfono, manholes/umbrales en ⚙ de Acueducto y Consolidado dentro de Acueducto;
+   cámara, GPS y WhatsApp; umbrales del semáforo de Acueducto.
 
 ## Punto de partida — 30-nov-2026 (fin de sesión 12): maqueta de Mantenimiento de bombas
 
