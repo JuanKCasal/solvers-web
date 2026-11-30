@@ -81,7 +81,7 @@ export function posTxt(def) {
 /* ---------------------------- Semáforo ---------------------------- */
 
 export function umbrales(s) {
-  const a = s.acueducto || {};
+  const a = s.forms.acueducto || {};
   return { am: num(a.amarillo), ro: num(a.rojo) };
 }
 
@@ -96,7 +96,7 @@ export function nivel(v, s) {
 }
 export const lvCls = (n) => (n === null || n === undefined ? '' : `lv${n}`);
 
-export const nominal = (d, s) => num(d.espesorNominal) ?? num(s.acueducto.nominal);
+export const nominal = (d, s) => num(d.espesorNominal) ?? num(s.forms.acueducto.nominal);
 
 /* ---------------------------- Registros ---------------------------- */
 
@@ -136,7 +136,7 @@ export function lastPk(d) {
 /** Progresiva sugerida para el próximo registro: último registro + paso. */
 export function nextPk(d, s) {
   const lp = lastPk(d);
-  const p = num(d.paso) ?? num(s.acueducto.paso) ?? 15;
+  const p = num(d.paso) ?? num(s.forms.acueducto.paso) ?? 15;
   if (lp === null) return 0;
   return Math.round((lp + p) * 10) / 10;
 }
@@ -200,7 +200,7 @@ export function posiciones(meta, paso, desde = 0) {
 
 /** Estimado antes de entrar (supuestos de Ajustes). */
 export function planEstimado(d, s) {
-  const A = s.acueducto;
+  const A = s.forms.acueducto;
   const meta = num(d.meta);
   const paso = num(d.paso) ?? num(A.paso);
   const minReg = num(A.minReg) ?? 10;
@@ -224,7 +224,7 @@ export function planEstimado(d, s) {
 
 /** Avance y ritmo reales dentro del tubo. */
 export function progreso(d, s) {
-  const A = s.acueducto;
+  const A = s.forms.acueducto;
   const ent = hmToMin(d.entrada);
   const regs = sortedRegs(d);
   if (ent === null || !regs.length) return null;
@@ -279,7 +279,7 @@ export function progreso(d, s) {
 /* ---------------------------- Ubicación en la línea ---------------------------- */
 
 export function mhAbs(s, id) {
-  const m = (s.acueducto.manholes || []).find((x) => x.id === id);
+  const m = (s.forms.acueducto.manholes || []).find((x) => x.id === id);
   return m ? num(m.abs) : null;
 }
 

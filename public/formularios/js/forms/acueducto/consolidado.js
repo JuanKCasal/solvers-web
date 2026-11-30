@@ -10,7 +10,7 @@ import { generarPdfConsolidado } from './pdf.js';
 
 /** Arma el consolidado de una línea con los ajustes actuales. */
 export function buildConsolidado(s, linea) {
-  const A = s.acueducto;
+  const A = s.forms.acueducto;
   const own = listRecords('acueducto').map((r) => ({ rec: r, own: true }));
   const ownIds = new Set(own.map((x) => x.rec.id));
   const imp = listImported('acueducto').filter((r) => !ownIds.has(r.id)).map((r) => ({ rec: r, own: false }));
@@ -127,13 +127,13 @@ export function screenConsolidado(form, { app, setCleanup }) {
       <div class="tm ${x.incluido ? '' : 'off'}">
         <i style="background:${x.color}"></i>
         <span class="tx"><b>${esc(x.d.mh || '?')} → hacia ${esc(x.d.hacia || '?')}</b>
-          <small>${esc(x.d.equipo || 'Sin equipo')} · ${x.sinAbs ? '<span class="warn-t">sin abscisa: revisa los manholes en Ajustes</span>' : `${fmtPK(x.a)} a ${fmtPK(x.b)}`} · ${x.st.n} reg.${x.d.entrada ? ` · ${esc(x.d.entrada)}–${esc(x.d.salida || '…')}` : ''}${x.own ? '' : ' · importado'}</small></span>
+          <small>${esc(x.d.equipo || 'Sin equipo')} · ${x.sinAbs ? '<span class="warn-t">sin abscisa: revisa los manholes en los ajustes del formulario</span>' : `${fmtPK(x.a)} a ${fmtPK(x.b)}`} · ${x.st.n} reg.${x.d.entrada ? ` · ${esc(x.d.entrada)}–${esc(x.d.salida || '…')}` : ''}${x.own ? '' : ' · importado'}</small></span>
         ${x.st.min !== null ? `<span class="pill ${lvCls(x.st.lv) || 'gr'}">${fmt(x.st.min, 1)}</span>` : ''}
         <label class="sw" title="Incluir en el consolidado"><input type="checkbox" data-inc="${esc(x.rec.id)}" ${x.incluido ? 'checked' : ''} aria-label="Incluir"></label>
         ${x.own ? '' : `<button type="button" class="icon-btn danger" data-imdel="${esc(x.rec.id)}" aria-label="Quitar informe importado">${icon.trash}</button>`}
       </div>`).join('');
     const huecos = c.huecos.length ? `<p class="help warn-t">Sin inspeccionar: ${c.huecos.map(([p, q]) => `${fmtPK(p)} a ${fmtPK(q)} (${fmt(q - p, 0)} m)`).join(' · ')}</p>` : '';
-    const rep = (s.acueducto.reparto || []).map((x) => {
+    const rep = (s.forms.acueducto.reparto || []).map((x) => {
       const a = mhAbs(s, x.entrada);
       const b = mhAbs(s, x.hacia);
       const fin = a !== null && b !== null ? a + Math.sign(b - a) * (num(x.metros) || 0) : null;
@@ -142,7 +142,7 @@ export function screenConsolidado(form, { app, setCleanup }) {
 
     app.innerHTML = `
       <header class="bar">
-        <a class="icon-btn" href="#/" aria-label="Volver al inicio">${icon.back}</a>
+        <a class="icon-btn" href="#/f/acueducto" aria-label="Volver a Inspección Acueducto">${icon.back}</a>
         <div class="bar-t"><h1>Consolidado · ${esc(c.linea)}</h1></div>
       </header>
       <main class="wrap">
@@ -219,9 +219,9 @@ export function screenConsolidado(form, { app, setCleanup }) {
     const t = e.target;
     if (t.dataset.inc) {
       const s = getSettings();
-      const set = new Set(s.acueducto.excluir || []);
+      const set = new Set(s.forms.acueducto.excluir || []);
       if (t.checked) set.delete(t.dataset.inc); else set.add(t.dataset.inc);
-      s.acueducto.excluir = [...set];
+      s.forms.acueducto.excluir = [...set];
       saveSettings(s);
       render();
     } else if (t.id === 'imFile') {

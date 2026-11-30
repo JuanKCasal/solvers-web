@@ -183,7 +183,7 @@ export function slotFotosMh(el, ctx) {
 export function slotReparto(el, ctx) {
   const d = ctx.d;
   function render(s = getSettings()) {
-    const rep = (s.acueducto.reparto || []).filter((x) => x.equipo && x.equipo === d.equipo);
+    const rep = (s.forms.acueducto.reparto || []).filter((x) => x.equipo && x.equipo === d.equipo);
     if (!rep.length) { el.innerHTML = ''; return; }
     const ya = (x) => d.mh === x.entrada && d.hacia === x.hacia && num(d.meta) === num(x.metros);
     el.innerHTML = `<div class="tip az"><p><strong>Reparto de ${esc(d.equipo)}:</strong></p>${rep.map((x, i) => `

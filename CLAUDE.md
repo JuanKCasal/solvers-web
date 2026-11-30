@@ -96,6 +96,11 @@ Especificación en `docs/formularios/`. Primer formulario: Inspección Acueducto
 - En cada cambio publicable: subir `VERSION` en `sw.js` **y** `APP_VERSION` en `js/config.js`; archivos nuevos → `ASSETS` de `sw.js`.
 - Compatibilidad: los informes viven en los teléfonos; si cambian claves, subir `DATA_V` y adaptar `migrate()` del formulario.
 - Nuevo formulario: carpeta `js/forms/<id>/` (copiar acueducto), registrarlo en `js/forms/registry.js`, sumar archivos a `ASSETS`.
+- **Estándar** (`docs/formularios/estandar-formularios.md`): ajustes en dos niveles — generales en `#/ajustes` (personas, instrumentos,
+  listas comunes, unidad principal, respaldo) y de cada formulario en `#/f/<id>/ajustes` (botón ⚙), **declarativos**
+  (`schema.settings = { defaults, lists, sections }`, motor `js/ajustes.js`) y guardados en `fs:settings` → `forms.<id>`.
+  Herramientas propias (Consolidado…) van en `form.tools(s)`, dentro de la pantalla del formulario; el inicio muestra solo formularios.
+  Longitudes de precisión: se guardan en mm y se capturan en la unidad principal (`js/unidades.js`); Acueducto siempre en mm.
 - Identidad: encabezado azul `#001B50` con el logo blanco y franja naranja; nunca el logo de letras negras sobre blanco en la app
   (el PDF sí usa `img/logo-solvers.png`).
 - Probar: Playwright (Python) con `Pixel 7` / `iPhone 13`, `service_workers='block'`, sin errores de consola; descargar el PDF y mirarlo.

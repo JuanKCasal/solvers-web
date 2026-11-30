@@ -36,7 +36,7 @@ export function screenRegistro({ app, rec, form, setCleanup }, rid) {
   r.sl = r.sl || {};
   ['fotos', 'boquillas', 'defectos'].forEach((k) => { if (!Array.isArray(r[k])) r[k] = []; });
   let s = getSettings();
-  const dec = Math.max(1, Math.min(2, num(s.acueducto.decimales) || 1));
+  const dec = Math.max(1, Math.min(2, num(s.forms.acueducto.decimales) || 1));
   let act = ANG.find((a) => (r.esp[a] ?? '') === '' && !r.sl[a]) ?? 0;
   let fresh = true;
   const hacia = d.hacia || 'el avance';
@@ -132,7 +132,7 @@ export function screenRegistro({ app, rec, form, setCleanup }, rid) {
     $('pkSub').textContent = `${fmt(pk, 1)} m desde ${d.mh || 'el manhole'}${ab ? ` · abscisa ${fmtPK(ab(pk))}` : ''}`;
     const regs = sortedRegs(d).filter((x) => x.id !== r.id && (num(x.pk) ?? 0) < pk);
     const prev = regs.length ? regs[regs.length - 1] : null;
-    const paso = num(d.paso) ?? num(s.acueducto.paso) ?? 15;
+    const paso = num(d.paso) ?? num(s.forms.acueducto.paso) ?? 15;
     const np = nextPk(d, s);
     $('pkHelp').textContent = prev
       ? `Registro anterior: ${fmtPK(num(prev.pk))} (${fmt(pk - num(prev.pk), 1)} m antes). Siguiente sugerido: ${fmtPK(np)} (último registro + paso ${fmt(paso, 1)} m).`

@@ -1,10 +1,14 @@
 // App principal: rutas y pantallas comunes (inicio, lista de informes, editor por secciones, ajustes y respaldo).
-// Cada formulario (js/forms/<id>/) aporta sus secciones, sus «slots» y sus pantallas propias.
+// Cada formulario (js/forms/<id>/) aporta sus secciones, sus «slots», sus pantallas propias y sus ajustes declarativos.
+// Ajustes en dos niveles (docs/formularios/estandar-formularios.md): generales en #/ajustes y de cada formulario
+// en #/f/<id>/ajustes (botón ⚙ de su pantalla).
 import { APP_VERSION, APP_ID } from './config.js';
 import { FORMS, getForm } from './forms/registry.js';
 import {
-  listRecords, getRecord, saveRecord, deleteRecord, getSettings, saveSettings, rememberValue, requestPersist, listImported
+  listRecords, getRecord, saveRecord, deleteRecord, getSettings, saveSettings, rememberValue, requestPersist, listImported,
+  migrateStoredSettings, formListNames, formDefaults
 } from './storage.js';
+import { renderSettings, mountSettings, readSettings, settingKeys } from './ajustes.js';
 import { newRecord, restoreBackup, personaSheet, instrumentoSheet, initials } from './shared.js';
 import { renderItems, datalists, bindFields } from './engine.js';
 import { delFotosDeInforme, allFotos, blobToDataURL, releaseThumbs } from './photos.js';
@@ -32,6 +36,7 @@ function route() {
     const form = getForm(parts[1]);
     if (form) {
       if (!parts[2]) return screenList(form);
+      if (parts[2] === 'ajustes') return screenFormAjustes(form);
       if (parts[2] === 'x' && form.screens && form.screens[parts[3]]) {
         return form.screens[parts[3]]({ app, setCleanup, parts: parts.slice(4) });
       }
@@ -52,12 +57,11 @@ function route() {
 /* ---------------------------- Inicio ---------------------------- */
 
 function screenHome() {
-  const s = getSettings();
   const cards = FORMS.map((f) => {
     const recs = listRecords(f.id);
     const bor = recs.filter((r) => r.status !== 'finalizado').length;
     const fin = recs.length - bor;
-    const main = `
+    return `
       <a class="form-card" href="#/f/${f.id}">
         <span class="fc-ic">${icon[f.icon] || icon.doc}</span>
         <span class="fc-tx">
@@ -67,13 +71,6 @@ function screenHome() {
         </span>
         <span class="fc-go">${icon.next}</span>
       </a>`;
-    const extra = (f.homeCards ? f.homeCards(s) : []).map((c) => `
-      <a class="form-card" href="${c.href}">
-        <span class="fc-ic alt">${icon[c.icon] || icon.layers}</span>
-        <span class="fc-tx"><strong>${esc(c.title)}</strong><small>${esc(c.description)}</small>${c.meta ? `<span class="fc-meta">${esc(c.meta)}</span>` : ''}</span>
-        <span class="fc-go">${icon.next}</span>
-      </a>`).join('');
-    return main + extra;
   }).join('');
 
   app.innerHTML = `
@@ -92,7 +89,7 @@ function screenHome() {
       <h2 class="list-t">Este teléfono</h2>
       <a class="form-card" href="#/ajustes">
         <span class="fc-ic">${icon.gear}</span>
-        <span class="fc-tx"><strong>Ajustes y respaldo</strong><small>Personas, instrumentos, manholes, umbrales y respaldo</small></span>
+        <span class="fc-tx"><strong>Ajustes y respaldo</strong><small>Personas, instrumentos, unidades y respaldo</small></span>
         <span class="fc-go">${icon.next}</span>
       </a>
     </main>
@@ -138,14 +135,23 @@ function screenList(form) {
     </article>`;
   const bor = recs.filter((r) => r.status !== 'finalizado');
   const fin = recs.filter((r) => r.status === 'finalizado');
+  // Herramientas propias del formulario (Consolidado, Historial por TAG…), debajo del botón principal
+  const tools = (form.tools ? form.tools(s) : []).map((c) => `
+      <a class="form-card" href="${c.href}">
+        <span class="fc-ic alt">${icon[c.icon] || icon.layers}</span>
+        <span class="fc-tx"><strong>${esc(c.title)}</strong><small>${esc(c.description)}</small>${c.meta ? `<span class="fc-meta">${esc(c.meta)}</span>` : ''}</span>
+        <span class="fc-go">${icon.next}</span>
+      </a>`).join('');
 
   app.innerHTML = `
     <header class="bar">
       <a class="icon-btn" href="#/" aria-label="Volver al inicio">${icon.back}</a>
       <div class="bar-t"><h1>${esc(form.title)}</h1></div>
+      ${form.settings ? `<a class="icon-btn" href="#/f/${form.id}/ajustes" aria-label="Ajustes de ${esc(form.title)}" title="Ajustes del formulario">${icon.gear}</a>` : ''}
     </header>
     <main class="wrap">
       <button class="btn primary big full" id="btnNew">${icon.plus} ${esc(form.newLabel || 'Nuevo informe')}</button>
+      ${tools ? `<div class="tools">${tools}</div>` : ''}
       ${bor.length ? `<h2 class="list-t">Borradores</h2>${bor.map(item).join('')}` : ''}
       ${fin.length ? `<h2 class="list-t">Con PDF</h2>${fin.map(item).join('')}` : ''}
       ${recs.length ? `<p class="help">${esc(form.dupHelp || 'El ícono de copiar crea otro informe con los mismos datos de partida.')}</p>` : '<p class="empty">Aún no hay inspecciones en este teléfono. Toca el botón de arriba para empezar.</p>'}
@@ -323,11 +329,33 @@ function screenEditor(form, rec) {
 
 /* ---------------------------- Ajustes ---------------------------- */
 
+// Ajustes generales declarados con el mismo motor que los de los formularios (valores en s.unidades).
+const UNIDADES_DEF = {
+  sections: [{
+    title: 'Unidades',
+    help: 'Para las medidas finas (holguras, diámetros, desgaste): se escriben en la unidad principal, se guardan en mm y los informes muestran las dos. Inspección Acueducto trabaja siempre en mm (el medidor UT mide en mm).',
+    fields: [
+      { key: 'longitud', label: 'Unidad principal', type: 'seg', options: [{ v: 'mm', label: 'Milímetros' }, { v: 'in', label: 'Pulgadas' }] },
+      { key: 'pulgadas', label: 'Pulgadas en', type: 'seg', options: [{ v: 'mils', label: 'Milésimas (9,8)' }, { v: 'dec', label: 'Decimales (0,0098")' }] }
+    ]
+  }]
+};
+const COMMON_LISTS = { cliente: 'Clientes', material: 'Materiales' };
+
+/** Guarda solo si hubo cambios al salir de una pantalla de ajustes (evita perder lo escrito con «Volver»). */
+function autoSaveOnLeave(root, save) {
+  let dirty = false;
+  const mark = () => { dirty = true; };
+  root.addEventListener('input', mark);
+  root.addEventListener('click', (e) => { if (e.target.closest('[data-seg] button, [data-rowadd], [data-rowdel]')) mark(); });
+  setCleanup(() => { if (dirty) { save(); toast('Ajustes guardados'); } });
+  return { clean: () => { dirty = false; } };
+}
 
 function screenAjustes() {
   const s = getSettings();
-  const listNames = { linea: 'Líneas', cliente: 'Clientes', material: 'Materiales' };
-  const keys = [...new Set([...Object.keys(listNames), ...Object.keys(s.listas)])];
+  const ofForms = formListNames();
+  const keys = [...new Set([...Object.keys(COMMON_LISTS), ...Object.keys(s.listas)])].filter((k) => !ofForms[k]);
 
   const personas = () => s.personas.length
     ? s.personas.map((p) => `
@@ -336,7 +364,7 @@ function screenAjustes() {
         <span class="tx"><b>${esc(p.nombre)}</b><small>${esc(p.cedula || 'Sin cédula')}${p.rol ? ' · ' + esc(p.rol) : ''}</small></span>
         <button type="button" class="icon-btn" data-pedit="${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}">${icon.edit}</button>
       </div>`).join('')
-    : '<p class="help">Aún no hay personas guardadas. También se agregan desde cada inspección.</p>';
+    : '<p class="help">Aún no hay personas guardadas. También se agregan desde cada informe.</p>';
 
   const instrumentos = () => s.instrumentos.length
     ? s.instrumentos.map((x) => `
@@ -347,7 +375,7 @@ function screenAjustes() {
       </div>`).join('')
     : '<p class="help">Aún no hay instrumentos guardados.</p>';
 
-  const formSecs = FORMS.filter((f) => f.settings).map((f) => `<div data-fset="${f.id}">${f.settings.render(s)}</div>`).join('');
+  const formLinks = FORMS.filter((f) => f.settings).map((f) => `<a href="#/f/${f.id}/ajustes">${esc(f.title)}</a>`).join(', ');
 
   app.innerHTML = `
     <header class="bar">
@@ -355,7 +383,7 @@ function screenAjustes() {
       <div class="bar-t"><h1>Ajustes y respaldo</h1></div>
     </header>
     <main class="wrap" id="aj">
-      ${formSecs}
+      <p class="help">Ajustes de todos los formularios de este teléfono. Lo propio de cada formulario está en su pantalla, con el botón ⚙${formLinks ? ` (${formLinks})` : ''}.</p>
       <section class="card">
         <h2>Personas <span class="pill az">${s.personas.length}</span></h2>
         <div id="ajPer">${personas()}</div>
@@ -366,18 +394,19 @@ function screenAjustes() {
         <div id="ajIns">${instrumentos()}</div>
         <button type="button" class="btn dash sm" id="ajInsAdd">${icon.plus} Instrumento nuevo</button>
       </section>
+      <div id="ajUni">${renderSettings(UNIDADES_DEF, s.unidades, s)}</div>
       <section class="card">
-        <h2>Listas recordadas</h2>
-        <p class="help">Un valor por línea. Se agregan solas cuando escribes uno nuevo en un informe.</p>
+        <h2>Listas comunes</h2>
+        <p class="help">Un valor por línea. Se agregan solas cuando escribes uno nuevo en un informe. Las listas propias de un formulario (por ejemplo, las líneas de Acueducto) están en sus ajustes.</p>
         ${keys.map((k) => `
-          <div class="fld"><label class="lbl" for="aj-l-${esc(k)}">${esc(listNames[k] || k)}</label>
+          <div class="fld"><label class="lbl" for="aj-l-${esc(k)}">${esc(COMMON_LISTS[k] || k)}</label>
           <textarea id="aj-l-${esc(k)}" data-list="${esc(k)}" rows="3">${esc((s.listas[k] || []).join('\n'))}</textarea></div>`).join('')}
       </section>
       <button class="btn primary big full" id="ajSave">${icon.save} Guardar ajustes</button>
 
       <section class="card" style="margin-top:14px">
         <h2>Respaldo</h2>
-        <p class="help">Los informes viven solo en este teléfono. Descarga un respaldo de vez en cuando o para pasarlos a otro equipo. Incluye fotos, ajustes e informes importados al consolidado.</p>
+        <p class="help">Los informes viven solo en este teléfono. Descarga un respaldo de vez en cuando o para pasarlos a otro equipo. Incluye fotos, ajustes (generales y de cada formulario) e informes importados al consolidado.</p>
         <p class="help" id="uso"></p>
         <div class="actions">
           <button class="btn secondary" id="bkDown">${icon.download} Descargar respaldo</button>
@@ -389,18 +418,25 @@ function screenAjustes() {
     </main>`;
 
   const root = document.getElementById('aj');
-  FORMS.filter((f) => f.settings && f.settings.mount).forEach((f) => f.settings.mount(root.querySelector(`[data-fset="${f.id}"]`), s));
+  const uni = document.getElementById('ajUni');
+  mountSettings(uni, UNIDADES_DEF, s.unidades, s);
 
-  function readAll() {
-    FORMS.filter((f) => f.settings).forEach((f) => f.settings.read(root.querySelector(`[data-fset="${f.id}"]`), s));
+  function save() {
+    // parte de lo guardado en este momento (personas, contadores, consolidado…) y escribe lo de esta pantalla
+    const fresh = getSettings();
+    readSettings(uni, UNIDADES_DEF, fresh.unidades, fresh);
     app.querySelectorAll('[data-list]').forEach((ta) => {
-      s.listas[ta.dataset.list] = [...new Set(ta.value.split('\n').map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+      fresh.listas[ta.dataset.list] = [...new Set(ta.value.split('\n').map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
     });
+    fresh.edited.general = Date.now();
+    saveSettings(fresh);
+    Object.assign(s, fresh);
   }
+  const auto = autoSaveOnLeave(root, save);
 
   document.getElementById('ajSave').onclick = () => {
-    readAll();
-    saveSettings(s);
+    save();
+    auto.clean();
     toast('Ajustes guardados');
   };
 
@@ -446,6 +482,7 @@ function screenAjustes() {
       if (data.app !== APP_ID || !Array.isArray(data.records)) throw new Error('formato');
       const r = await restoreBackup(data);
       toast(`Respaldo restaurado: ${r.n} informe(s)${r.nf ? `, ${r.nf} foto(s)` : ''}`, 3500);
+      auto.clean();
       screenAjustes();
     } catch (err) {
       console.error(err);
@@ -465,6 +502,71 @@ function screenAjustes() {
       if (el) el.textContent = p ? 'Almacenamiento protegido' : 'Almacenamiento no protegido (instala la app)';
     });
   }
+}
+
+/** Ajustes de un formulario (#/f/<id>/ajustes): los dibuja el motor declarativo con form.settings. */
+function screenFormAjustes(form) {
+  const def = form.settings;
+  if (!def) { location.hash = `#/f/${form.id}`; return; }
+  const s = getSettings();
+  const vals = s.forms[form.id] || {};
+  const lists = Object.entries(def.lists || {});
+
+  app.innerHTML = `
+    <header class="bar">
+      <a class="icon-btn" href="#/f/${form.id}" aria-label="Volver a ${esc(form.title)}">${icon.back}</a>
+      <div class="bar-t"><h1>Ajustes · ${esc(form.shortTitle || form.title)}</h1></div>
+    </header>
+    <main class="wrap" id="fa">
+      <p class="help">Solo para ${esc(form.title)}. Personas, instrumentos, unidades y respaldo están en <a href="#/ajustes">Ajustes y respaldo</a>.</p>
+      ${renderSettings(def, vals, s)}
+      ${lists.length ? `
+      <section class="card">
+        <h2>Listas recordadas</h2>
+        <p class="help">Un valor por línea. Se agregan solas cuando escribes uno nuevo en un informe.</p>
+        ${lists.map(([k, x]) => `
+          <div class="fld"><label class="lbl" for="fa-l-${esc(k)}">${esc(x.label || k)}</label>
+          <textarea id="fa-l-${esc(k)}" data-list="${esc(k)}" rows="3">${esc((s.listas[k] || []).join('\n'))}</textarea></div>`).join('')}
+      </section>` : ''}
+      <button class="btn primary big full" id="faSave">${icon.save} Guardar ajustes</button>
+      <button class="btn ghost full" id="faReset" style="margin-top:10px">Restaurar valores de fábrica</button>
+      <p class="foot">Los cambios se guardan también al volver.</p>
+    </main>`;
+
+  const root = document.getElementById('fa');
+  mountSettings(root, def, vals, s);
+
+  function save() {
+    const fresh = getSettings();
+    fresh.forms[form.id] = fresh.forms[form.id] || {};
+    readSettings(root, def, fresh.forms[form.id], fresh);
+    root.querySelectorAll('[data-list]').forEach((ta) => {
+      fresh.listas[ta.dataset.list] = [...new Set(ta.value.split('\n').map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    });
+    fresh.edited[form.id] = Date.now();
+    saveSettings(fresh);
+  }
+  const auto = autoSaveOnLeave(root, save);
+
+  document.getElementById('faSave').onclick = () => { save(); auto.clean(); toast('Ajustes guardados'); };
+  document.getElementById('faReset').onclick = async () => {
+    const ok = await confirmBox({
+      title: '¿Restaurar los valores de fábrica?',
+      text: `Los ajustes de ${esc(form.title)} vuelven a sus valores iniciales. Los informes, las listas recordadas y los ajustes generales no cambian.`,
+      ok: 'Restaurar', danger: true
+    });
+    if (!ok) return;
+    const fresh = getSettings();
+    const D = formDefaults(form.id);
+    const cur = fresh.forms[form.id] || {};
+    settingKeys(def).forEach((k) => { if (k in D) cur[k] = D[k]; else delete cur[k]; });
+    fresh.forms[form.id] = cur;
+    fresh.edited[form.id] = Date.now();
+    saveSettings(fresh);
+    auto.clean();
+    toast('Valores de fábrica restaurados');
+    screenFormAjustes(form);
+  };
 }
 
 /* ---------------------------- Arranque ---------------------------- */
@@ -490,5 +592,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   });
 }
 
+migrateStoredSettings();
 requestPersist();
 route();

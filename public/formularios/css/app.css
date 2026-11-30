@@ -432,3 +432,8 @@ svg.perfil, svg.cobertura { width: 100%; height: auto; display: block; }
   .nav .btn { min-width: 0; }
   .kp button { min-height: 46px; }
 }
+
+/* Estándar de formularios (v1.2.0): herramientas del formulario y unidades largas */
+.tools { margin-top: 14px; }
+.inp-unit.long input { padding-right: 96px; }
+.help a, .foot a { color: var(--naranja-texto); font-weight: 600; }

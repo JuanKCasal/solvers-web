@@ -25,7 +25,7 @@ export function gasAlarma(g = {}) {
 }
 
 function buildSections(s) {
-  const mhs = (s.acueducto.manholes || []).map((m) => m.id).filter(Boolean);
+  const mhs = (s.forms.acueducto.manholes || []).map((m) => m.id).filter(Boolean);
   return [
     {
       id: 'general', title: 'General', heading: 'Datos generales',
@@ -103,6 +103,7 @@ const form = {
   prefix: 'IA',
   icon: 'pipe',
   title: 'Inspección Acueducto',
+  shortTitle: 'Acueducto',
   description: 'Recorrido interno: espesores, fotos, boquillas y defectos por progresiva.',
   newLabel: 'Nueva inspección',
   dupHelp: 'El ícono de copiar crea otra inspección con el mismo equipo y manhole (por ejemplo, para el otro sentido).',
@@ -111,7 +112,7 @@ const form = {
   get sections() { return buildSections(getSettings()); },
 
   newData(s) {
-    const A = s.acueducto;
+    const A = s.forms.acueducto;
     return {
       DATA_V,
       numero: '', fecha: todayISO(), cliente: A.cliente, linea: A.linea, horaInicio: nowHM(), horaFin: '',
@@ -205,7 +206,8 @@ const form = {
     location.hash = `#/f/${form.id}/${encodeURIComponent(c.rec.id)}`;
   },
 
-  homeCards(s) { return [consolidadoCard(s)]; },
+  /** Herramientas del formulario: tarjetas debajo de «Nueva inspección». */
+  tools(s) { return [consolidadoCard(s)]; },
   screens: { consolidado: (c) => screenConsolidado(form, c) },
   settings: settingsAcueducto
 };

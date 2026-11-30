@@ -1,7 +1,8 @@
 # Formularios SOLVERS · Estándar de diseño de formularios
 
 Propuesta del 30-11-2026 (sesión 10), a partir del pedido de Juan: separar los ajustes generales de los de cada formulario y
-fijar un estándar para que todos los formularios se vean y funcionen igual. **Sin código todavía.**
+fijar un estándar para que todos los formularios se vean y funcionen igual.
+**Programado en la app v1.2.0 (sesión 11, 30-11-2026)** para §1 y §2 y la pantalla del formulario de §3; ver §6.
 
 ## 1. Ajustes: dos niveles
 
@@ -73,3 +74,26 @@ Pasos comunes en todos los formularios:
 2. `settings` declarativo (§2) y sus listas con alcance.
 3. Registrar en `js/forms/registry.js`; archivos nuevos en `ASSETS` de `sw.js`; subir `VERSION` y `APP_VERSION`.
 4. Probar con Playwright (Pixel 7 e iPhone 13), axe sin violaciones, sin scroll horizontal, PDF descargado y revisado.
+
+## 6. Cómo quedó programado (v1.2.0)
+
+- **Motor:** `js/ajustes.js` (`renderSettings`, `mountSettings`, `readSettings`, `settingKeys`). Los ajustes generales de
+  unidades usan el mismo motor (`UNIDADES_DEF` en `app.js`).
+- **Declaración:** `schema.settings = { defaults, lists, sections }` (Acueducto: `js/forms/acueducto/ajustes.js`).
+  `registry.js` registra `defaults` y `lists` con `registerFormDefaults()`; `getSettings()` mezcla los valores de fábrica con lo guardado.
+- **Campos:** `text`, `number`, `pk` (abscisa «0+480»), `seg`, `check`, `list`, `table` (columnas `text/number/pk`, `w` = ancho
+  relativo), `custom`. Opciones: `half`, `help` (texto o función de los valores), `required` (vacío conserva el valor),
+  `unit`; `unit: 'mm'` sigue la unidad principal salvo `fixed: true`. Las claves sin campo (p. ej. `excluir` del consolidado) se conservan.
+- **Unidades:** `js/unidades.js` (`unidadCaptura`, `editarLen`, `leerLen`, `fmtLen`, `fmtU`). Se guarda en mm; la unidad principal es
+  `s.unidades = { longitud: 'mm'|'in', pulgadas: 'mils'|'dec' }` (por defecto mm y milésimas). **Acueducto trabaja siempre en mm**
+  (el medidor UT mide en mm): sus campos llevan `fixed: true`.
+- **Almacenamiento:** `fs:settings` = `{ sv: 2, personas, instrumentos, listas, contador, unidades, edited, forms: { <id> } }`.
+  `migrateSettings()` lleva `acueducto` de la raíz a `forms.acueducto` al abrir la app y al restaurar respaldos viejos.
+  Las listas recordadas siguen todas en `listas`; cada formulario declara las suyas en `settings.lists` (Acueducto: Líneas) y
+  Ajustes generales muestra solo las comunes (Clientes, Materiales).
+- **Respaldo:** `edited.<general|id>` = hora del último «Guardar». Al restaurar, los ajustes de cada formulario y la unidad
+  principal se toman del respaldo si en el teléfono nunca se guardaron o si los del respaldo son más recientes; un teléfono que
+  ya venía de la v1.1.0 queda marcado al migrar, así un respaldo viejo no le pisa sus manholes. Contadores: gana el mayor.
+- **Pantallas:** las de ajustes guardan con «Guardar ajustes» y también solas al volver si hubo cambios. «Restaurar valores
+  de fábrica» devuelve solo las claves con campo. La lista del formulario muestra ⚙ en la barra y las herramientas
+  (`form.tools(s)`, antes `homeCards`) debajo del botón principal; el Consolidado vuelve a la lista de Acueducto.

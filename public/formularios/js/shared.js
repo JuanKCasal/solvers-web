@@ -1,6 +1,6 @@
 // Funciones compartidas por la app y los formularios: alta de informes, respaldo,
 // y hojas para personas e instrumentos (listas guardadas en Ajustes).
-import { getRecord, saveRecord, getSettings, saveSettings, nextNumber, saveImported } from './storage.js';
+import { getRecord, saveRecord, getSettings, saveSettings, nextNumber, saveImported, migrateSettings } from './storage.js';
 import { putFoto, dataURLToBlob } from './photos.js';
 import { icon, toast, confirmBox, openSheet } from './ui.js';
 import { uid, esc, grupoMiles, parseCedula, fmtCedula } from './util.js';
@@ -42,6 +42,23 @@ export async function restoreBackup(data) {
     const merge = (a, b, key) => { const out = [...a]; for (const x of b || []) if (!out.some((y) => y.id === x.id || (key(y) && key(y) === key(x)))) out.push(x); return out; };
     cur.personas = merge(cur.personas, data.settings.personas, (p) => (p.cedula || p.nombre || '').toLowerCase());
     cur.instrumentos = merge(cur.instrumentos, data.settings.instrumentos, (x) => (x.serie ? x.tipo + x.serie : '').toLowerCase());
+    // Ajustes de cada formulario y unidad principal: se toman del respaldo si en este teléfono nunca se guardaron
+    // o si los del respaldo son más recientes. Los respaldos viejos (app ≤ 1.1.0) se migran antes.
+    const bk = JSON.parse(JSON.stringify(data.settings));
+    migrateSettings(bk);
+    const gana = (k) => cur.edited[k] === undefined || (bk.edited?.[k] || 0) > cur.edited[k];
+    for (const [id, vals] of Object.entries(bk.forms || {})) {
+      if (vals && typeof vals === 'object' && gana(id)) {
+        cur.forms[id] = { ...(cur.forms[id] || {}), ...vals };
+        if (bk.edited?.[id]) cur.edited[id] = bk.edited[id];
+      }
+    }
+    if (bk.unidades && gana('general')) {
+      cur.unidades = { ...cur.unidades, ...bk.unidades };
+      if (bk.edited?.general) cur.edited.general = bk.edited.general;
+    }
+    // Contadores: el mayor de los dos, para no repetir números de informe
+    for (const [k, n] of Object.entries(bk.contador || {})) cur.contador[k] = Math.max(cur.contador[k] || 0, n || 0);
     saveSettings(cur);
   }
   return { n, nf };

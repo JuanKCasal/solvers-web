@@ -355,7 +355,7 @@ export async function generarPdfInforme(d, s, rec) {
   /* 5. Espesores */
   k.h4('5. ESPESORES POR PROGRESIVA (mm)', 20);
   const cols = [{ t: 'PK', w: 15 }, { t: 'Hora', w: 10 }, ...ANG.map((a) => ({ t: `${a}°`, w: 11.5, align: 'center' })), { t: 'Mín', w: 13, align: 'center' }, { t: '% nom.', w: 12, align: 'center' }, { t: 'Def. / Boq. / Fotos', w: 44 }];
-  const dec = num(s.acueducto.decimales) === 2 ? 2 : 1;
+  const dec = num(s.forms.acueducto.decimales) === 2 ? 2 : 1;
   const rows = st.regs.map((r) => {
     const x = regStats(r, d, s);
     return [
@@ -437,7 +437,7 @@ export async function generarPdfInforme(d, s, rec) {
 export async function generarPdfConsolidado(c, s) {
   const k = await crear({
     titulo: 'CONSOLIDADO DE INSPECCIÓN INTERNA — LÍNEA COMPLETA',
-    sub: [c.linea, s.acueducto.cliente, `tramo ${fmtPK(c.tramo.a)} a ${fmtPK(c.tramo.b)}`].filter(Boolean).join(' · '),
+    sub: [c.linea, s.forms.acueducto.cliente, `tramo ${fmtPK(c.tramo.a)} a ${fmtPK(c.tramo.b)}`].filter(Boolean).join(' · '),
     derecha: [`${c.inc.length} informe${c.inc.length === 1 ? '' : 's'}`, `Fecha ${fechaVE(new Date().toISOString().slice(0, 10))}`],
     pie: 'Consolidado interno'
   });
