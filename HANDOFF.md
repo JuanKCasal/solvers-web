@@ -41,9 +41,9 @@ talleres externos: se anexan sus reportes o valores). La propuesta de bombas est
    axe y sin scroll horizontal; `npm run build`.
 2. Luego, **maqueta HTML** de Mantenimiento de bombas (`docs/formularios/maqueta-mantenimiento-bombas.html`, estilo de la maqueta de
    Acueducto) siguiendo `docs/formularios/mantenimiento-bombas-propuesta.md` v1 y el estándar, para que el papá de Juan la revise.
-3. Pendientes viejos: push de la v1.1.0 de Acueducto y umbrales del semáforo (sesión 9). Los valores de §5 de la propuesta marcados
+3. Pendientes viejos: probar en el teléfono la v1.1.0 de Acueducto (ya publicada) y umbrales del semáforo (sesión 9). Los valores de §5 de la propuesta marcados
    «verificar» deben contrastarse con la norma.
-- Lo de esta sesión quedó en un commit local (`docs:`); falta que Juan haga `git push`.
+- Lo de esta sesión está subido a GitHub (`20be7df`, `db98c1a`; push de Juan el 30-11-2026).
 
 ## Sesión 9 (29-nov-2026): Formularios SOLVERS v1.1.0 (ajustes tras la 1.ª prueba)
 
