@@ -1,15 +1,16 @@
-// Mantenimiento de bombas · PDF (registro interno, A4; estándar §4 y propuesta §4).
+// Mantenimiento de bombas · PDF (A4; estándar §4 y propuesta §4).
 // Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones,
-// END, Diagnóstico y Cierre; las demás fases (reparación, pruebas, montaje, arranque) se suman al programarlas.
+// END, Diagnóstico, Reparación y ensamble y Cierre; las demás fases (pruebas, montaje, arranque) se suman al programarlas.
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fechaVE } from '../../util.js';
 import { desdeMm } from '../../unidades.js';
-import { AZUL, TEXTO, GRIS, LINEA, LV_FILL, LV_TXT, M, W, T, crear, fotoBox } from '../../pdfkit.js';
+import { AZUL, TEXTO, GRIS, LINEA, CAB, LV_FILL, LV_TXT, M, W, T, crear, fotoBox } from '../../pdfkit.js';
+import { rptoTxt } from './rep.js';
 import { calVencida } from '../../equipo.js';
 import { ejeGeom } from './eje.js';
 import { fotosInforme } from './fotos.js';
 import {
-  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, accionCls, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, accionCls, FUENTE_BAL, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
   PATAS, ALIN_FILAS, esRodamiento
 } from './calc.js';
 
@@ -100,10 +101,10 @@ export async function generarPdfInforme(d, s, rec) {
     });
   const nums = new Map(fotos.map((x) => [x.f.id, x.n]));
   const k = await crear({
-    titulo: 'REGISTRO INTERNO — MANTENIMIENTO DE BOMBA',
+    titulo: 'MANTENIMIENTO DE BOMBA',
     sub: [d.tag, B.servicio, d.cliente].filter(Boolean).join(' · '),
     derecha: [`N° ${d.numero || '—'}`, `Fecha ${fechaVE(d.fechaInicio) || '—'}${d.fechaFin ? ' al ' + fechaVE(d.fechaFin) : ''}`, `Perfil ${perfil.l}`],
-    pie: 'Registro interno de mantenimiento'
+    pie: 'Informe de mantenimiento'
   });
   const A = d.alcance || {};
   const alcance = [A.desmonta && 'desmontaje en sitio', 'reparación en taller', A.end && 'END', A.pruebas && 'pruebas en taller', A.monta && 'montaje', A.alineacion && 'alineación y puesta en marcha'].filter(Boolean).join(' · ');
@@ -327,6 +328,68 @@ export async function generarPdfInforme(d, s, rec) {
   } else k.texto('Sin hallazgos fuera de criterio ni trabajos agregados.');
   if (dg.inst.length) k.kv([['Instalación (se corrige en el montaje)', dg.inst.join('; ')]], 1, { lw: 40, wrap: [1] });
   if (Dg.just) k.kv([['Justificación', Dg.just]], 1, { lw: 26, wrap: [1] });
+
+  /* Reparación y ensamble */
+  const Rp = d.rep || {};
+  const rp = repStats(d, s);
+  k.h4(`${n++}. REPARACIÓN Y ENSAMBLE${rp.n ? ` · ${rp.hechos} de ${rp.n} trabajo(s) hecho(s)` : ''}`, 30);
+  if (Rp.fecha || Rp.resp) k.kv([['Fecha', v(fechaVE(Rp.fecha) || '')], ['Responsable', v(Rp.resp)]], 2, { lw: 21 });
+  const lvC = (i, t, bold = true) => ({ t, color: LV_TXT[i], fill: LV_FILL[i], bold });
+  if (rp.n) {
+    const accC = (a) => { const c = accionCls(a); return lvC(c === 'lv0' ? 0 : c === 'lv1' ? 1 : 2, a); };
+    k.table([{ t: 'Componente', w: 34 }, { t: 'Trabajo', w: 22 }, { t: 'Proceso / repuesto', w: 56 }, { t: 'Qué se hizo', w: 56 }, { t: 'Estado', w: 18 }],
+      rp.items.map((it) => [
+        { t: it.nombre, bold: true }, accC(it.acc),
+        it.acc === 'Reemplazar' ? it.rptos.map(rptoTxt).join('; ') || 'Sin repuesto cargado' : [it.proc.join(', '), it.endz && it.aprob && 'enderezado aprobado por ' + it.aprob].filter(Boolean).join(' · ') || '—',
+        it.rdet || '',
+        it.hecho ? lvC(0, it.acc === 'Reemplazar' ? 'Instalado' : 'Hecho') : { t: 'Pendiente', color: GRIS }
+      ]), { fs: 6.8, wrap: [0, 2, 3] });
+    if (rp.items.some((it) => it.ejeSold)) k.nota('Eje reparado con soldadura: IOGP S-615 (bombas API 610) no lo admite salvo aprobación escrita del cliente.');
+  } else k.texto('Sin trabajos de reparación, reemplazo o reacondicionamiento en el diagnóstico.');
+  if (rp.nRpt) {
+    const nomT = new Map(rp.items.map((it) => [it.key, it.nombre]));
+    k.table([{ t: 'Repuesto', w: 50 }, { t: 'Código / N° de parte', w: 34 }, { t: 'Cant.', w: 12, align: 'right' }, { t: 'Origen', w: 30 }, { t: 'Proveedor', w: 30 }, { t: 'Para', w: 30 }],
+      rp.rptos.map((r) => [r.desc || '—', r.parte || '—', r.cant || '', r.origen || '—', r.prov || '—', nomT.get(r.key) || '—']), { fs: 6.8, wrap: [0, 1, 4, 5] });
+  }
+  const Bl = Rp.bal || {};
+  if (rp.bal.aplica) {
+    k.kv([
+      ['Balanceo', v(Bl.taller)], ['Fecha', v(fechaVE(Bl.fecha) || '')], ['Reporte', v(Bl.reporte)],
+      ['Pieza', v(Bl.pieza)], ['Planos', v(Bl.planos)], ['Grado', v(Bl.grado)],
+      ['Masa', v(num(Bl.masa) === null ? '' : fmt(num(Bl.masa), 1), ' kg')], ['rpm', v(num(B.rpm) === null ? '' : fmt(num(B.rpm), 0))],
+      ['Admisible', rp.bal.adm === null ? '—' : `${fmt(rp.bal.admPl, 1)} g·mm${rp.bal.planos === 2 ? ' por plano' : ''}`]
+    ], 3, { lw: 21 });
+    const g = (x) => (num(x) === null ? '—' : fmt(num(x), 1));
+    k.table([{ t: 'Plano', w: 30 }, { t: 'Residual inicial (g·mm)', w: 44, align: 'right' }, { t: 'Residual final (g·mm)', w: 44, align: 'right' }, { t: 'Admisible (g·mm)', w: 44, align: 'right' }, { t: '', w: 24 }],
+      rp.bal.r.map((r, i) => [`Plano ${i + 1}`, g(Bl['i' + (i + 1)]), g(Bl['f' + (i + 1)]), rp.bal.admPl === null ? '—' : fmt(rp.bal.admPl, 1), resCell(r)]), { fs: 6.8 });
+    k.nota(`${FUENTE_BAL}${rp.bal.planos === 2 ? '; reparto en partes iguales entre los dos planos (rotor simétrico)' : ''}. El reporte del taller manda.${Bl.fotos && Bl.fotos.length ? ' Reporte: ' + refsTxt(Bl.fotos, nums) + '.' : ''}`);
+  }
+  k.kv([['Medidas «dejado»', `${med.nDej} medición(es) con dejado${med.outDej ? `, ${med.outDej} fuera de criterio` : ''}; ${eje.rows.filter((r) => r.st.tirDej !== null).length} estación(es) del eje con TIR dejado. Ver la tabla de mediciones y el levantamiento del eje.`]], 1, { lw: 30, wrap: [1] });
+  const rodF = (x = {}) => [x.desig, x.marca, x.metodo && x.metodo.toLowerCase() + (num(x.temp) !== null && x.metodo !== 'Prensa' ? ` a ${fmt(num(x.temp), 0)} °C` : '')].filter(Boolean).join(' · ');
+  if (B.tipo !== 'vt' && (rodF(Rp.rodLA) || rodF(Rp.rodLOA))) k.kv([['Rodamiento LA', rodF(Rp.rodLA) || '—'], ['Rodamiento LOA', rodF(Rp.rodLOA) || '—']], 2, { lw: 24, wrap: [1, 3] });
+  if (rp.torq.length) {
+    const u = Rp.torqU || 'N·m';
+    k.table([{ t: 'Perno', w: 80 }, { t: `Torque (${u})`, w: 40, align: 'right' }, { t: 'Patrón', w: 66 }],
+      rp.torq.map((t) => [t.perno || '—', num(t.valor) === null ? '—' : fmt(num(t.valor), 1), t.patron || '—']), { fs: 6.8 });
+  }
+  if (B.sello === 'Empaquetadura') {
+    const E = Rp.emp || {};
+    if (E.n || E.material || E.linterna) k.kv([['Empaquetadura', [E.n && `${E.n} anillos`, E.material, E.linterna && 'linterna: ' + E.linterna].filter(Boolean).join(' · ')]], 1, { lw: 26, wrap: [1] });
+  } else {
+    const Sl = Rp.sello || {};
+    const txt = [Sl.fab, Sl.modelo, Sl.serie && 'serie ' + Sl.serie, num(Sl.cota) !== null && 'cota ' + dos(num(Sl.cota), s), Sl.centrado && 'cartucho centrado, separadores retirados', Sl.plan && 'plan de lavado conectado'].filter(Boolean).join(' · ');
+    if (txt) k.kv([['Sello instalado', txt]], 1, { lw: 26, wrap: [1] });
+  }
+  const L = Rp.lub || {};
+  const lubT = L.tipo === 'Aceite' ? [L.marca, L.vg && 'ISO VG ' + L.vg, num(L.vol) !== null && fmt(num(L.vol), 1) + ' L', L.nivel && 'nivel correcto', L.aceitera && 'aceitera ajustada'].filter(Boolean).join(' · ')
+    : L.tipo === 'Grasa' ? [L.grasa, num(L.gramos) !== null && fmt(num(L.gramos), 0) + ' g'].filter(Boolean).join(' · ') : '';
+  const giroC = Rp.giro ? lvC(Rp.giro === 'Libre y uniforme' ? 0 : 2, Rp.giro, Rp.giro !== 'Libre y uniforme') : { t: '—' };
+  k.table([{ t: '', w: 26 }, { t: '', w: 67 }, { t: '', w: 26 }, { t: '', w: 67 }], [[
+    { t: 'Lubricación', fill: CAB, color: AZUL, bold: true }, (L.tipo ? L.tipo + (lubT ? ': ' + lubT : '') : '—'),
+    { t: 'Giro final', fill: CAB, color: AZUL, bold: true }, giroC
+  ]], { head: false, fs: 7.4, rh: 5.4, wrap: [1] });
+  const extra = [['Preservación', (Rp.pres || []).join(', ')], ['Observaciones', Rp.obs]].filter((x) => x[1]);
+  if (extra.length) k.kv(extra, 1, { lw: 26, wrap: [1] });
 
   /* Cierre */
   k.h4(`${n++}. CIERRE`);

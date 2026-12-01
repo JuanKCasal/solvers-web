@@ -4,7 +4,7 @@ import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast, confirmBox } from '../../ui.js';
 import { APP_ID, APP_VERSION } from '../../config.js';
-import { num, fmt, fmtPK, todayISO, nowHM, fechaVE, safeName, shareOrDownload, download } from '../../util.js';
+import { num, fmt, fmtPK, todayISO, nowHM, fechaVE, nombreInforme, shareOrDownload, download } from '../../util.js';
 import { informeStats, lvCls, nextPk, MOTIVO_FIN, DATA_V, migrarDatos } from './calc.js';
 import { slotEquipo, slotGps, slotFotosMh, slotReparto, slotPlan, slotRegistros, slotResumen, entrar } from './slots.js';
 import { screenRegistro, abrirRegistro } from './registro.js';
@@ -219,7 +219,7 @@ const form = {
 
 /* ---------------------------- Salidas del informe ---------------------------- */
 
-const baseName = (d) => safeName([d.numero, d.mh, d.hacia && 'hacia_' + d.hacia].filter(Boolean).join('_')) || 'inspeccion_acueducto';
+const baseName = (d) => nombreInforme(d.numero, [d.mh, d.hacia && 'hacia_' + d.hacia], 'inspeccion_acueducto');
 
 /** Antes del PDF: si faltan la salida del tubo o la hora de fin, ofrece marcarlas con la hora actual. */
 async function completarHoras(ctx) {

@@ -10,7 +10,7 @@ import {
 } from './storage.js';
 import { renderSettings, mountSettings, readSettings, settingKeys } from './ajustes.js';
 import { newRecord, restoreBackup, personaSheet, instrumentoSheet, initials } from './shared.js';
-import { renderItems, datalists, bindFields } from './engine.js';
+import { renderItems, datalists, bindFields, applyWhen } from './engine.js';
 import { delFotosDeInforme, allFotos, blobToDataURL, releaseThumbs } from './photos.js';
 import { icon, toast, confirmBox } from './ui.js';
 import { esc, debounce, fechaHoraVE, todayISO, download, setPath } from './util.js';
@@ -267,6 +267,7 @@ function screenEditor(form, rec) {
       el.querySelector('.sec-body').hidden = !on;
       stepsEl.querySelector(`[data-step="${i}"]`).classList.toggle('na', !on);
     });
+    applyWhen(ed, d);
     stepsEl.querySelectorAll('[data-step]').forEach((b) => {
       const id = secs[+b.dataset.step].id;
       b.classList.toggle('has-warn', !!(out.warnSecs && out.warnSecs.has(id)));

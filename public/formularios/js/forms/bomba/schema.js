@@ -7,18 +7,21 @@
 // (marcas de posición y una ficha por componente: estado, daño, ubicación, fotos).
 // v1.6.0 (sesión 17): Ensayos no destructivos (si alcance.end: una ficha por ensayo) y Diagnóstico interno (lista armada
 // sola con lo fuera de criterio y las fichas dañadas; trabajo por componente).
-// Pendiente: Reparación/balanceo, Pruebas, Montaje, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
+// v1.7.0 (sesión 18): Reparación y ensamble (trabajos del Diagnóstico con lo hecho, repuestos, balanceo con el desbalance
+// admisible ISO 21940-11, medidas «dejado», rodamientos montados, torques, sello o empaquetadura, lubricación, giro final).
+// Pendiente: Pruebas, Montaje, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
 import { APP_ID, APP_VERSION } from '../../config.js';
 import { slotEquipo as slotEquipoComun } from '../../equipo.js';
-import { esc, num, todayISO, fechaVE, safeName, shareOrDownload, download } from '../../util.js';
+import { esc, num, fmt, todayISO, fechaVE, nombreInforme, shareOrDownload, download } from '../../util.js';
 import { icon } from '../../ui.js';
 import {
   DATA_V, TIPOS, PERFILES, perfilDe, perfilInforme, SINTOMAS, TRABAJOS, CAUSAS, ESTADO_FINAL, ROLES_BOMBA, TIPOS_INSTR_BOMBA,
-  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, fotosRecepReq, critTxt, resTxt,
-  OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, fotosRecepReq, critTxt, resTxt,
+  OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE,
+  GRADOS_BAL, PIEZAS_BAL, PLANOS_BAL, METODOS_ROD, UNID_TORQUE, LUBRICANTE, VG, GIRO_FINAL, PRESERVACION, FUENTE_BAL
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
 import { slotEje } from './eje.js';
@@ -28,8 +31,17 @@ import { slotFotos, slotFotosReq } from './fotos.js';
 import { slotDesarme } from './desarme.js';
 import { slotEnd } from './end.js';
 import { slotDiag } from './diag.js';
+import { slotRep, slotRptos, slotTorq, slotRepDej, repBase } from './rep.js';
 import { fmtLen } from '../../unidades.js';
 import { generarPdfInforme } from './pdf.js';
+
+/** Mismo «when» para varios campos seguidos. */
+const si = (when, items) => items.map((f) => ({ ...f, when }));
+const R = (d) => d.rep || {};
+const balOn = (d) => !!(R(d).bal && R(d).bal.si);
+const empaq = (d) => (d.bomba || {}).sello === 'Empaquetadura';
+const lub = (d, t) => (R(d).lub || {}).tipo === t;
+const conTemp = (k) => (d) => { const m = (R(d)[k] || {}).metodo; return m === 'Calentador de inducción' || m === 'Baño de aceite'; };
 
 const sections = [
   {
@@ -49,7 +61,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio y «Ensayos no destructivos» el paso END; recepción, desarme y diagnóstico van siempre. Reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio y «Ensayos no destructivos» el paso END; recepción, desarme, diagnóstico y reparación van siempre. Pruebas, montaje y arranque se programan en las próximas versiones.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -199,6 +211,93 @@ const sections = [
     ]
   },
   {
+    id: 'rep', title: 'Reparación', heading: 'Reparación y ensamble',
+    items: [
+      { type: 'note', html: 'Los trabajos vienen del <b>Diagnóstico</b>. Las medidas «dejado» se anotan en Mediciones y en Eje.' },
+      { type: 'date', k: 'rep.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'rep.resp', label: 'Responsable', half: true },
+      { type: 'heading', label: 'Reparaciones por componente' },
+      { type: 'slot', id: 'rep' },
+      { type: 'heading', label: 'Repuestos' },
+      { type: 'slot', id: 'rptos' },
+      { type: 'heading', label: 'Balanceo', help: 'En taller externo. Grado de calidad según ISO 21940-11 (antes ISO 1940-1).' },
+      { type: 'check', k: 'rep.bal.si', label: 'Se balanceó' },
+      ...si(balOn, [
+        { type: 'text', k: 'rep.bal.taller', label: 'Taller', half: true },
+        { type: 'date', k: 'rep.bal.fecha', label: 'Fecha', half: true },
+        { type: 'text', k: 'rep.bal.reporte', label: 'N° de reporte', half: true },
+        { type: 'number', k: 'rep.bal.masa', label: 'Masa balanceada', unit: 'kg', half: true },
+        { type: 'seg', k: 'rep.bal.pieza', label: 'Pieza', options: PIEZAS_BAL },
+        { type: 'seg', k: 'rep.bal.planos', label: 'Planos', options: PLANOS_BAL },
+        { type: 'seg', k: 'rep.bal.grado', label: 'Grado pedido', options: GRADOS_BAL, help: 'G2.5 es el habitual en bombas de proceso; G6.3 en bombas de servicio general.' },
+        { type: 'auto', id: 'balAdm', label: 'Desbalance residual admisible' },
+        { type: 'number', k: 'rep.bal.i1', label: 'Residual inicial · plano 1', unit: 'g·mm', half: true, opt: true },
+        { type: 'number', k: 'rep.bal.f1', label: 'Residual final · plano 1', unit: 'g·mm', half: true }
+      ]),
+      ...si((d) => balOn(d) && R(d).bal.planos === 'Dos planos', [
+        { type: 'number', k: 'rep.bal.i2', label: 'Residual inicial · plano 2', unit: 'g·mm', half: true, opt: true },
+        { type: 'number', k: 'rep.bal.f2', label: 'Residual final · plano 2', unit: 'g·mm', half: true }
+      ]),
+      ...si(balOn, [{ type: 'slot', id: 'balFotos' }]),
+      { type: 'heading', label: 'Ensamble · medidas «dejado»' },
+      { type: 'slot', id: 'repDej' },
+      ...si((d) => (d.bomba || {}).tipo !== 'vt', [
+        { type: 'heading', label: 'Rodamientos montados' },
+        { type: 'text', k: 'rep.rodLA.desig', label: 'LA (superior) · designación', half: true, placeholder: '7310 BECBM' },
+        { type: 'text', k: 'rep.rodLA.marca', label: 'Marca', half: true, list: 'marcaRod' },
+        { type: 'seg', k: 'rep.rodLA.metodo', label: 'Montaje LA', options: METODOS_ROD }
+      ]),
+      ...si((d) => (d.bomba || {}).tipo !== 'vt' && conTemp('rodLA')(d), [
+        { type: 'number', k: 'rep.rodLA.temp', label: 'Temperatura de montaje LA', unit: '°C' }
+      ]),
+      ...si((d) => (d.bomba || {}).tipo !== 'vt', [
+        { type: 'text', k: 'rep.rodLOA.desig', label: 'LOA (inferior) · designación', half: true, placeholder: '6310-C3' },
+        { type: 'text', k: 'rep.rodLOA.marca', label: 'Marca', half: true, list: 'marcaRod' },
+        { type: 'seg', k: 'rep.rodLOA.metodo', label: 'Montaje LOA', options: METODOS_ROD }
+      ]),
+      ...si((d) => (d.bomba || {}).tipo !== 'vt' && conTemp('rodLOA')(d), [
+        { type: 'number', k: 'rep.rodLOA.temp', label: 'Temperatura de montaje LOA', unit: '°C' }
+      ]),
+      { type: 'heading', label: 'Torques de pernos críticos', help: 'Valor del manual del fabricante y patrón de apriete.' },
+      { type: 'seg', k: 'rep.torqU', label: 'Unidad', options: UNID_TORQUE },
+      { type: 'slot', id: 'torq' },
+      ...si((d) => !empaq(d), [
+        { type: 'heading', label: 'Sello mecánico instalado' },
+        { type: 'text', k: 'rep.sello.fab', label: 'Fabricante', half: true, list: 'fabSello' },
+        { type: 'text', k: 'rep.sello.modelo', label: 'Modelo', half: true },
+        { type: 'text', k: 'rep.sello.serie', label: 'N° de serie', half: true },
+        { type: 'len', k: 'rep.sello.cota', label: 'Cota de ajuste / compresión', half: true, opt: true },
+        { type: 'check', k: 'rep.sello.centrado', label: 'Cartucho centrado y separadores retirados' },
+        { type: 'check', k: 'rep.sello.plan', label: 'Plan de lavado conectado' }
+      ]),
+      ...si(empaq, [
+        { type: 'heading', label: 'Empaquetadura instalada' },
+        { type: 'number', k: 'rep.emp.n', label: 'N° de anillos', int: true, half: true },
+        { type: 'text', k: 'rep.emp.material', label: 'Material', half: true, placeholder: 'Grafito, PTFE…' },
+        { type: 'text', k: 'rep.emp.linterna', label: 'Posición del anillo linterna', placeholder: '2 anillos + linterna + 3 anillos' }
+      ]),
+      { type: 'heading', label: 'Lubricación' },
+      { type: 'seg', k: 'rep.lub.tipo', label: 'Lubricante', options: LUBRICANTE },
+      ...si((d) => lub(d, 'Aceite'), [
+        { type: 'text', k: 'rep.lub.marca', label: 'Aceite (marca y tipo)', list: 'aceite' },
+        { type: 'chips', k: 'rep.lub.vg', label: 'Grado ISO VG', options: VG, otro: true, sm: true },
+        { type: 'number', k: 'rep.lub.vol', label: 'Volumen', unit: 'L', half: true },
+        { type: 'check', k: 'rep.lub.nivel', label: 'Nivel correcto en la mirilla', half: true },
+        { type: 'check', k: 'rep.lub.aceitera', label: 'Aceitera de nivel constante ajustada' }
+      ]),
+      ...si((d) => lub(d, 'Grasa'), [
+        { type: 'text', k: 'rep.lub.grasa', label: 'Grasa (marca y tipo)', half: true },
+        { type: 'number', k: 'rep.lub.gramos', label: 'Cantidad', unit: 'g', half: true }
+      ]),
+      { type: 'heading', label: 'Cierre del ensamble' },
+      { type: 'seg', k: 'rep.giro', label: 'Giro final a mano', options: GIRO_FINAL },
+      { type: 'multi', k: 'rep.pres', label: 'Pintura y preservación', options: PRESERVACION, sm: true },
+      { type: 'textarea', k: 'rep.obs', label: 'Observaciones', rows: 2, opt: true, placeholder: 'Ajustes hechos al armar, piezas pendientes…' },
+      { type: 'heading', label: 'Fotos del ensamble' },
+      { type: 'slot', id: 'repFotos' }
+    ]
+  },
+  {
     id: 'cierre', title: 'Cierre',
     items: [
       { type: 'multi', k: 'causas', label: 'Causa probable de la falla', options: CAUSAS, sm: true },
@@ -211,6 +310,21 @@ const sections = [
     ]
   }
 ];
+
+/** Texto del desbalance admisible (ISO 21940-11) y el resultado de los residuales finales. */
+function balTxt(d, rp) {
+  const b = rp.bal;
+  if (!b.aplica) return '';
+  const B = R(d).bal || {};
+  const rpm = num((d.bomba || {}).rpm);
+  if (b.adm === null) {
+    const falta = [!B.grado && 'el grado', !num(B.masa) && 'la masa', !rpm && 'las rpm (paso «Bomba»)'].filter(Boolean).join(', ');
+    return `<span class="auto-txt">Falta ${esc(falta)}<small>${esc(FUENTE_BAL)}</small></span>`;
+  }
+  const g = (x) => fmt(x, x < 100 ? 1 : 0);
+  const res = b.r.map((r, i) => (r === null ? '' : ` · plano ${i + 1} <span class="${r ? 'ok-t' : 'warn-t'}">${r ? '✔' : '✖'}</span>`)).join('');
+  return `<span class="auto-txt">${b.planos === 2 ? `${g(b.admPl)} g·mm por plano (total ${g(b.adm)})` : `${g(b.adm)} g·mm`}${res}<small>${esc(FUENTE_BAL)}, a ${esc(fmt(rpm, 0))} rpm.${b.planos === 2 ? ' Reparto en partes iguales (rotor simétrico); el reporte del taller manda.' : ''}</small></span>`;
+}
 
 const corto = (p) => perfilDe(p).l.replace(' (petróleo)', '');
 
@@ -245,6 +359,7 @@ const form = {
       desarme: { comp: [], fotos: [] },
       end: { ens: [] },
       diag: { trab: {}, extra: [] },
+      rep: { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] },
       eje: { est: [], fotos: [] },
       med: {},
       causas: [], causaObs: '', recomendaciones: '', estadoFinal: '', obs: ''
@@ -263,6 +378,7 @@ const form = {
     if (!d.desarme || typeof d.desarme !== 'object') { d.desarme = { comp: [], fotos: [] }; ch = true; }
     if (!d.end || typeof d.end !== 'object') { d.end = { ens: [] }; ch = true; }
     if (!d.diag || typeof d.diag !== 'object') { d.diag = { trab: {}, extra: [] }; ch = true; }
+    if (!d.rep || typeof d.rep !== 'object') { d.rep = { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] }; ch = true; }
     return ch;
   },
 
@@ -305,6 +421,7 @@ const form = {
     const ds = desStats(d);
     const en = endStats(d);
     const dg = diagStats(d, s);
+    const rp = repStats(d, s);
     const p = perfilDe(perfilInforme(d, s));
     const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0);
     const strip = [
@@ -319,7 +436,8 @@ const form = {
       : `<span class="${rc.rAx === false ? 'warn-t' : rc.rAx ? 'ok-t' : ''}">${esc(fmtLen(rc.ax, s))} ${resTxt(rc.rAx)}</span> · ${rc.cAx ? `${esc(critTxt(rc.cAx, null, s))}${rc.cAx.fuente ? ` (${esc(rc.cAx.fuente)})` : ''}` : 'sin criterio'}`;
     const autos = {
       perfilNormas: `${esc(p.normas)}. Precarga los criterios; el manual del fabricante siempre manda.`,
-      recepAxial: `<span class="auto-txt">${axTxt}<small>Mismo criterio que «Juego axial del rotor» en Mediciones.</small></span>`
+      recepAxial: `<span class="auto-txt">${axTxt}<small>Mismo criterio que «Juego axial del rotor» en Mediciones.</small></span>`,
+      balAdm: balTxt(d, rp)
     };
     const warnSecs = new Set();
     if (e.out) warnSecs.add('eje');
@@ -328,6 +446,7 @@ const form = {
     if (si.aplica && si.out) warnSecs.add('sitio');
     if (m.out || m.outDej) warnSecs.add('mediciones');
     if (en.aplica && en.rech) warnSecs.add('end');
+    if (rp.bal.out || rp.giroMal) warnSecs.add('rep');
     const doneSecs = new Set();
     if (d.numero && d.cliente && d.tag) doneSecs.add('general');
     if ((d.participantes || []).length) doneSecs.add('equipo');
@@ -339,6 +458,7 @@ const form = {
     if (m.n) doneSecs.add('mediciones');
     if (en.aplica && en.n && en.conRes === en.n) doneSecs.add('end');
     if (dg.n ? dg.pend === 0 : !!(d.diag && (d.diag.just || d.diag.fecha))) doneSecs.add('diag');
+    if (rp.pend === 0 && rp.giro) doneSecs.add('rep');
     if (d.estadoFinal) doneSecs.add('cierre');
     return { strip, autos, warnSecs, doneSecs };
   },
@@ -368,6 +488,18 @@ const form = {
       });
       case 'end': return slotEnd(el, ctx);
       case 'diag': return slotDiag(el, ctx);
+      case 'rep': return slotRep(el, ctx);
+      case 'rptos': return slotRptos(el, ctx);
+      case 'torq': return slotTorq(el, ctx);
+      case 'repDej': return slotRepDej(el, ctx);
+      case 'balFotos': return slotFotos(el, ctx, {
+        lista: () => repBase(ctx.d).bal.fotos,
+        cap: 'Reporte de balanceo', boton: 'Foto del reporte de balanceo', ayuda: 'Foto de cada hoja del reporte del taller (desbalance inicial y final por plano).'
+      });
+      case 'repFotos': return slotFotos(el, ctx, {
+        lista: () => repBase(ctx.d).fotos,
+        cap: 'Ensamble', boton: 'Foto del ensamble', ayuda: 'Reparaciones hechas, rotor armado, sello instalado, bomba terminada y pintada.'
+      });
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);
       case 'resumen': return slotResumen(el, ctx);
@@ -380,7 +512,7 @@ const form = {
 
 /* ---------------------------- Resumen y salidas ---------------------------- */
 
-const baseName = (d) => safeName(['mantenimiento', d.numero, d.tag].filter(Boolean).join('_')) || 'mantenimiento_bomba';
+const baseName = (d) => nombreInforme(d.numero, [d.tag], 'mantenimiento_bomba');
 
 function slotResumen(el, ctx) {
   const d = ctx.d;

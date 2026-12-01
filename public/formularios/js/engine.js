@@ -6,6 +6,7 @@
 // len = longitud que se escribe en la unidad principal y se guarda en mm (big: medida grande, pulgadas con decimales).
 // multi = botones de opción múltiple (guarda un arreglo). check = casilla (guarda true/false).
 // Las claves admiten puntos («gases.o2»).
+// when (cualquier campo): (d) => boolean; si da false el campo se oculta (app.js llama applyWhen en cada cambio).
 
 import { esc, getPath, setPath, nowHM } from './util.js';
 import { getSettings } from './storage.js';
@@ -88,8 +89,25 @@ const R = {
   }
 };
 
+const WHEN = new Map();
+let wSeq = 0;
+
 export function renderItems(items, d) {
-  return items.map((f) => (R[f.type] ? R[f.type](f, d) : '')).join('');
+  return items.map((f) => {
+    const h = R[f.type] ? R[f.type](f, d) : '';
+    if (!f.when || !h) return h;
+    const id = 'w' + (++wSeq);
+    WHEN.set(id, f.when);
+    return `<div class="cw" data-cw="${id}"${f.when(d) ? '' : ' hidden'}>${h}</div>`;
+  }).join('');
+}
+
+/** Muestra u oculta los campos con «when» dentro de root según los datos actuales. */
+export function applyWhen(root, d) {
+  root.querySelectorAll('[data-cw]').forEach((el) => {
+    const fn = WHEN.get(el.dataset.cw);
+    if (fn) el.hidden = !fn(d);
+  });
 }
 
 export function datalists(form) {

@@ -626,6 +626,77 @@ export function diagStats(d, s) {
   return { items: lista, inst, n: lista.length, dec, pend: lista.length - dec, cuenta, nSug: lista.filter((x) => !x.acc && x.sug).length };
 }
 
+/* ---------------------------- Reparación y ensamble (propuesta §3.10) ---------------------------- */
+// d.rep = { fecha, resp,
+//   trab: { <clave del diagnóstico>: { proc[], det, hecho, aprob } }  ← una por trabajo decidido (no «Dejar igual»),
+//   rptos: [{ id, desc, parte, cant, origen, prov, key (clave del trabajo, opcional) }],
+//   bal: { si, taller, fecha, reporte, pieza, planos, grado, masa (kg), i1, f1, i2, f2 (g·mm), fotos[] },
+//   rodLA / rodLOA: { desig, marca, metodo, temp }, torqU, torq: [{ id, perno, valor, patron }],
+//   sello: { fab, modelo, serie, cota (mm), centrado, plan }, emp: { n, material, linterna },
+//   lub: { tipo, marca, vg, vol, nivel, aceitera, grasa, gramos }, giro, pres[], obs, fotos[] }
+// Las medidas «dejado» no se repiten aquí: son la columna «Dejado» de Mediciones y el TIR dejado del Eje.
+
+export const PROCESOS = [
+  'Mecanizado / rectificado', 'Metalizado', 'Encamisado', 'Soldadura y mecanizado', 'Cambio de anillos', 'Enderezado',
+  'Recorte de impulsor', 'Pulido', 'Recubrimiento'
+];
+export const ORIGEN_RPTO = ['Nuevo', 'Original reacondicionado'];
+export const GRADOS_BAL = ['G1', 'G2.5', 'G6.3'];
+export const PIEZAS_BAL = ['Impulsor', 'Rotor completo'];
+export const PLANOS_BAL = ['Un plano', 'Dos planos'];
+export const METODOS_ROD = ['Calentador de inducción', 'Prensa', 'Baño de aceite'];
+export const PERNOS_TORQUE = ['Carcasa', 'Tapa de la carcasa', 'Caja de rodamientos', 'Tuerca del impulsor', 'Bridas'];
+export const PATRONES = ['Cruz', 'Circular'];
+export const UNID_TORQUE = ['N·m', 'lb·ft'];
+export const LUBRICANTE = ['Aceite', 'Grasa'];
+export const VG = ['32', '46', '68', '100', '150'];
+export const GIRO_FINAL = ['Libre y uniforme', 'Con roce', 'Trabado'];
+export const PRESERVACION = ['Pintura', 'Tapas en bridas', 'Inhibidor', 'Etiqueta'];
+export const FUENTE_BAL = 'ISO 21940-11: Uper (g·mm) = 9549 · G · m (kg) / n (rpm)';
+
+/** Desbalance residual admisible (g·mm) según ISO 21940-11 para el grado G, la masa del rotor (kg) y las rpm. */
+export function uPer(grado, masa, rpm) {
+  const G = num(String(grado || '').replace(/^G/i, ''));
+  const m = num(masa);
+  const n = num(rpm);
+  return G && m && n ? (9549 * G * m) / n : null;
+}
+
+/** Datos del paso: trabajos (del diagnóstico) con lo hecho, repuestos, balanceo evaluado, torques y giro final. */
+export function repStats(d, s) {
+  const R = d.rep || {};
+  const trab = R.trab || {};
+  const rptos = (Array.isArray(R.rptos) ? R.rptos : []).filter((r) => r && r.id);
+  const items = diagStats(d, s).items.filter((it) => it.acc && it.acc !== 'Dejar igual').map((it) => {
+    const t = trab[it.key] || {};
+    const proc = Array.isArray(t.proc) ? t.proc : [];
+    return {
+      ...it, proc, hecho: !!t.hecho, rdet: t.det || '', aprob: t.aprob || '',
+      rptos: rptos.filter((r) => r.key === it.key),
+      endz: proc.includes('Enderezado'),
+      ejeSold: /^eje/i.test(String(it.nombre || '').trim()) && proc.includes('Soldadura y mecanizado')
+    };
+  });
+  const B = R.bal || {};
+  const bal = { aplica: !!B.si, planos: B.planos === 'Dos planos' ? 2 : 1, adm: null, admPl: null, r: [], out: false };
+  if (bal.aplica) {
+    bal.adm = uPer(B.grado, B.masa, (d.bomba || {}).rpm);
+    bal.admPl = bal.adm === null ? null : bal.adm / bal.planos;
+    bal.r = (bal.planos === 2 ? [B.f1, B.f2] : [B.f1]).map((x) => {
+      const v = num(x);
+      return v === null || bal.admPl === null ? null : v <= bal.admPl;
+    });
+    bal.out = bal.r.includes(false);
+  }
+  const hechos = items.filter((x) => x.hecho).length;
+  const torq = (Array.isArray(R.torq) ? R.torq : []).filter((t) => t && (String(t.perno || '').trim() || num(t.valor) !== null));
+  return {
+    items, n: items.length, hechos, pend: items.length - hechos,
+    rptos, nRpt: rptos.length, sinRpto: items.filter((x) => x.acc === 'Reemplazar' && !x.rptos.length).length,
+    bal, torq, giro: R.giro || '', giroMal: !!R.giro && R.giro !== GIRO_FINAL[0]
+  };
+}
+
 /* ---------------------------- Textos ---------------------------- */
 
 const esLong = (m) => !m || (m.kind !== 'num' && m.kind !== 'fases');

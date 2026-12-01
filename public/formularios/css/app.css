@@ -166,6 +166,11 @@ svg { flex-shrink: 0; }
 .grid > * { flex: 1 1 100%; min-width: 0; }
 .grid > .half { flex: 1 1 calc(50% - 6px); }
 .grid > .third { flex: 1 1 calc(33.33% - 8px); }
+.cw { display: contents; }
+.cw[hidden] { display: none; }
+.grid > .cw > * { flex: 1 1 100%; min-width: 0; }
+.grid > .cw > .half { flex: 1 1 calc(50% - 6px); }
+.grid > .cw > .third { flex: 1 1 calc(33.33% - 8px); }
 .sub { font-size: 1rem; margin: 14px 4px 6px; color: var(--azul); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .note, .help { color: var(--suave); font-size: .82rem; margin: 2px 0 0; display: block; }
 .help.center, .center { text-align: center; justify-content: center; }
@@ -543,3 +548,12 @@ details.fab .grid { margin-top: 8px; }
 .dg .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .dg .chips .chip { justify-content: center; }
 .sheet .fld > .seg { align-self: stretch; }
+/* Reparación y ensamble (Bombas) */
+.dg .chips.rp { grid-template-columns: 1fr 1fr; }
+.dg.ok { border-left-color: var(--lv0); }
+.dg .rp-r { margin: 0; padding-left: 18px; font-size: .82rem; color: var(--oscuro); }
+.tq { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.tq-r { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; border: 1px solid #e3e7ec; border-radius: 10px; padding: 8px; background: var(--blanco); }
+.tq-r .seg { margin: 0; }
+.rd-l { margin: 0 0 8px; padding-left: 18px; font-size: .82rem; color: var(--oscuro); }
+.rd-b { display: flex; gap: 8px; flex-wrap: wrap; }

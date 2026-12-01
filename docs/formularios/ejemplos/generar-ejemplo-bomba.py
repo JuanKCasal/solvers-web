@@ -1,7 +1,8 @@
 # Genera docs/formularios/ejemplos/informe-ejemplo-bomba.json: un informe de ejemplo de «Mantenimiento de bombas»
 # (MB-EJEMPLO-001, bomba OH2 P-2101A con eje doblado, anillo delantero gastado, rodamiento LA dañado, desalineada y con
 # tensión en la brida de descarga; con recepción (6 de 8 fotos), desarme con 22 fichas, 3 ensayos END (MT del eje
-# rechazable) y diagnóstico con un trabajo por componente (uno sin decidir); datos inventados
+# rechazable), diagnóstico con un trabajo por componente (uno sin decidir) y reparación y ensamble (7 de 8 trabajos hechos,
+# un reemplazo sin repuesto, balanceo en dos planos con reporte, torques, sello y lubricación); datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
@@ -112,6 +113,32 @@ TRAB = {
     'c:ej-comp-21': ('Reemplazar', 'Juego completo de juntas (preventivo)'),
 }
 
+def foto_rep(clave, cap, color=(10, 124, 134)):
+    d, w, h = foto(cap, w=1200, h=675, color=color)
+    fid = f'ejemplo-bomba-rep-{clave}'
+    fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': d}
+    return {'id': fid, 'w': w, 'h': h, 'cap': cap}
+
+
+# Reparación y ensamble: mismas claves que el diagnóstico (proc, det, hecho)
+REP = {
+    'c:ej-comp-1': (['Soldadura y mecanizado'], 'Lengüeta reconstruida y esmerilada; PT aceptable (ejemplo)', True),
+    'c:ej-comp-4': ([], 'Mecanizado al Ø para holgura de 0,45 mm (ejemplo)', True),
+    'c:ej-comp-5': ([], 'Mecanizado al Ø para holgura de 0,45 mm (ejemplo)', True),
+    'c:ej-comp-8': ([], 'Eje nuevo AISI 4140 fabricado en taller (ejemplo)', True),
+    'c:ej-comp-12': (['Pulido'], 'Caras lapeadas y o-rings nuevos por el fabricante del sello (ejemplo)', True),
+    'c:ej-comp-14': ([], '', True),
+    'c:ej-comp-16': (['Encamisado', 'Mecanizado / rectificado'], 'Camisa de acero; falta mecanizar a 110 H6 (ejemplo)', False),
+    'c:ej-comp-21': ([], 'Juntas cortadas en taller (ejemplo)', True),
+}
+RPTOS = [
+    ('ej-rp-1', 'Anillo de carcasa delantero', 'Plano del fabricante (ejemplo)', '1', 'Nuevo', 'Taller de ejemplo', 'c:ej-comp-4'),
+    ('ej-rp-2', 'Anillo de carcasa trasero', 'Plano del fabricante (ejemplo)', '1', 'Nuevo', 'Taller de ejemplo', 'c:ej-comp-5'),
+    ('ej-rp-3', 'Eje de la bomba', 'AISI 4140 (ejemplo)', '1', 'Nuevo', 'Taller de ejemplo', 'c:ej-comp-8'),
+    ('ej-rp-4', 'Rodamiento de contacto angular', '7310 BECBM', '2', 'Nuevo', 'Distribuidor de ejemplo', 'c:ej-comp-14'),
+    ('ej-rp-5', 'Rodamiento rígido de bolas', '6310-C3', '1', 'Nuevo', 'Distribuidor de ejemplo', ''),
+]
+
 data = {
     'DATA_V': 1,
     'numero': 'MB-EJEMPLO-001', 'orden': 'OT-EJEMPLO', 'fechaInicio': '2026-11-10', 'fechaFin': '2026-11-27',
@@ -212,6 +239,26 @@ data = {
         'extra': [{'id': 'ej-dx-1', 'nombre': '', 'comp': 'ej-comp-21'}],
         'just': 'Eje doblado hacia el voladizo; anillos y rodamientos dañados por la vibración. Revisar alineación y tuberías al montar (ejemplo).'
     },
+    'rep': {
+        'fecha': '2026-11-20', 'resp': 'Supervisor Ejemplo',
+        'trab': {k: {'proc': p, 'det': t, 'hecho': h, 'aprob': ''} for k, (p, t, h) in REP.items()},
+        'rptos': [{'id': i, 'desc': de, 'parte': pa, 'cant': c, 'origen': o, 'prov': pr, 'key': k} for i, de, pa, c, o, pr, k in RPTOS],
+        'bal': {'si': True, 'taller': 'Taller de balanceo (ejemplo)', 'fecha': '2026-11-18', 'reporte': 'BAL-EJEMPLO-07',
+                'pieza': 'Rotor completo', 'planos': 'Dos planos', 'grado': 'G2.5', 'masa': '38', 'i1': '420', 'f1': '95', 'i2': '310', 'f2': '160',
+                'fotos': [foto_rep('bal', 'Reporte de balanceo · hoja 1', (138, 90, 0))]},
+        'rodLA': {'desig': '7310 BECBM (par)', 'marca': 'Marca de ejemplo', 'metodo': 'Calentador de inducción', 'temp': '110'},
+        'rodLOA': {'desig': '6310-C3', 'marca': 'Marca de ejemplo', 'metodo': 'Calentador de inducción', 'temp': '110'},
+        'torqU': 'N·m',
+        'torq': [{'id': 'ej-tq-1', 'perno': 'Carcasa', 'valor': '160', 'patron': 'Cruz'},
+                 {'id': 'ej-tq-2', 'perno': 'Tapa de la carcasa', 'valor': '95', 'patron': 'Cruz'},
+                 {'id': 'ej-tq-3', 'perno': 'Caja de rodamientos', 'valor': '45', 'patron': 'Cruz'},
+                 {'id': 'ej-tq-4', 'perno': 'Tuerca del impulsor', 'valor': '135', 'patron': ''}],
+        'sello': {'fab': 'Fabricante de ejemplo', 'modelo': 'Cartucho sencillo (ejemplo)', 'serie': 'S-0000', 'centrado': True, 'plan': True},
+        'lub': {'tipo': 'Aceite', 'marca': 'Aceite de turbina (ejemplo)', 'vg': '68', 'vol': '1,2', 'nivel': True, 'aceitera': True},
+        'giro': 'Libre y uniforme', 'pres': ['Pintura', 'Tapas en bridas', 'Etiqueta'],
+        'obs': 'Falta mecanizar la camisa del alojamiento LA antes de cerrar la caja de rodamientos (ejemplo).',
+        'fotos': [foto_rep('rotor', 'Rotor armado'), foto_rep('fin', 'Bomba terminada y pintada')]
+    },
     'causas': ['Desalineación', 'Tensión de tuberías'],
     'causaObs': 'Alineación encontrada fuera de tolerancia y tensión en la brida de descarga (ejemplo).',
     'recomendaciones': 'Corregir soportes de la tubería de descarga. Tener en almacén un juego de anillos y rodamientos (ejemplo).',
@@ -220,7 +267,7 @@ data = {
 }
 
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.6.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.7.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:

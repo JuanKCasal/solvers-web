@@ -133,6 +133,12 @@ export function debounce(fn, ms) {
 }
 
 /** Nombre de archivo seguro */
+/** Nombre base común de los archivos de un informe (PDF y respaldo) en todos los formularios:
+ *  «<N° de informe>_<identificador>», p. ej. MB-2026-001_P-2101A o AC-2026-004_MH-12_hacia_MH-13. */
+export function nombreInforme(numero, partes, defecto) {
+  return safeName([numero || defecto, ...(partes || [])].filter(Boolean).join('_')) || defecto;
+}
+
 export function safeName(s) {
   return String(s || '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')

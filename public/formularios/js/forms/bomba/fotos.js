@@ -112,5 +112,7 @@ export function fotosInforme(d) {
   ((d.desarme && d.desarme.comp) || []).forEach((c) => add(c.fotos, 'Desarme', c.nombre || 'Componente'));
   add(d.eje && d.eje.fotos, 'Eje');
   ((d.end && d.end.ens) || []).forEach((e) => add(e.fotos, 'END', [e.pieza, e.metodo].filter(Boolean).join(' ') || 'Ensayo'));
+  if (d.rep && d.rep.bal && d.rep.bal.si) add(d.rep.bal.fotos, 'Balanceo');
+  add(d.rep && d.rep.fotos, 'Ensamble');
   return out;
 }

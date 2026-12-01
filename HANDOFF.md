@@ -2,6 +2,58 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 18 (01-dic-2026): Formularios SOLVERS v1.7.0 — Reparación y ensamble de Bombas
+
+**Hecho (sesión 18, en juankpc):** paso **Reparación** (11.º, «Reparación y ensamble», propuesta §3.10 en un solo paso por
+decisión de Juan) del formulario Mantenimiento de bombas, app **v1.7.0** (`rep.js` nuevo en `ASSETS`). Pasos: General · Equipo ·
+Bomba · Sitio · Recepción · Desarme · Eje · Mediciones · END · Diagnóstico · Reparación · Cierre.
+- **Motor (sirve a todos los formularios):** cualquier campo del esquema acepta `when: (d) => boolean`; se oculta solo
+  (`renderItems` lo envuelve en `.cw` con `display: contents`, `applyWhen` corre en cada cambio desde `app.js`). En `schema.js`
+  de Bombas, `si(when, [campos])` aplica el mismo `when` a varios campos.
+- **Reparaciones** (`slotRep`, `d.rep.trab[clave del diagnóstico] = { proc[], det, hecho, aprob }`; `repStats` en `calc.js`):
+  una tarjeta por trabajo decidido en el Diagnóstico (Reparar / Reemplazar / Reacondicionar; «Dejar igual» y lo sin decidir no
+  aparecen). Reparar/Reacondicionar: procesos (`PROCESOS`: mecanizado, metalizado, encamisado, soldadura, cambio de anillos,
+  enderezado, recorte, pulido, recubrimiento), «qué se hizo» y casilla «Hecho». Enderezado pide quién del cliente lo aprobó; eje
+  con soldadura muestra el aviso de IOGP S-615. Reemplazar: sus repuestos, botón «+ Repuesto» (precarga nombre y, en
+  rodamientos LA/LOA, la designación de la placa) y casilla «Instalado». Aviso «N reemplazos sin repuesto».
+- **Repuestos** (`slotRptos`, `d.rep.rptos[]`): descripción, código/N° de parte, cantidad, nuevo / original reacondicionado,
+  proveedor y trabajo al que corresponde (opcional).
+- **Balanceo** (campos con `when`, `d.rep.bal`): taller, fecha, reporte, masa, pieza, uno o dos planos, grado G1/G2.5/G6.3,
+  residual inicial y final por plano y fotos del reporte. Calcula el **desbalance admisible ISO 21940-11** (`uPer`:
+  9549·G·m/n con las rpm de «Bomba»); en dos planos lo reparte en mitades (rotor simétrico; el reporte del taller manda) y
+  marca ✔/✖ cada residual final. ✖ marca el paso.
+- **Medidas «dejado»** (`slotRepDej`): no se repiten; resumen de Mediciones (columna Dejado) y TIR dejado del Eje, cuáles faltan
+  y cuáles quedan fuera, con botones «Ir a Mediciones / Eje».
+- Rodamientos LA/LOA montados (designación, marca, método; temperatura si es calentador o baño; ocultos en vertical turbina),
+  **torques** (`slotTorq`: perno, valor en N·m o lb·ft, patrón cruz/circular; botones rápidos carcasa, tapa, caja, tuerca del
+  impulsor, bridas), **sello** instalado (fabricante, modelo, serie, cota, cartucho centrado, plan de lavado) o **empaquetadura**
+  según «Sellado» en Bomba, **lubricación** aceite (marca, ISO VG, volumen, nivel, aceitera) o grasa (tipo, gramos), **giro final**
+  (≠ «Libre y uniforme» marca el paso), preservación, observaciones y fotos del ensamble. Paso listo: todo hecho + giro.
+- PDF: sección «Reparación y ensamble» antes del Cierre (trabajos con estado, repuestos, balanceo con tabla por plano y F-n del
+  reporte, medidas dejado, rodamientos, torques, sello, lubricación y giro); fotos «Balanceo» y «Ensamble» en el anexo.
+- Pedido de Juan: el PDF de Bombas ya no dice «REGISTRO INTERNO» (título «MANTENIMIENTO DE BOMBA», pie «Informe de
+  mantenimiento»). Nombre de archivo **unificado** en los dos formularios con `nombreInforme()` (`util.js`):
+  `<N° de informe>_<identificador>.pdf` → `MB-2026-001_P-2101A.pdf` y `IA-2026-001_MH-B_hacia_MH-C.pdf` (el respaldo igual
+  con `respaldo_` delante). Bombas antes era `mantenimiento_<N°>_<TAG>`.
+- Ejemplo regenerado (`informe-ejemplo-bomba.json`, 1,1 MB, 17 fotos): 8 trabajos (7 hechos; la caja de rodamientos pendiente),
+  5 repuestos (las juntas sin repuesto), balanceo en dos planos dentro de G2.5, torques, sello, aceite VG 68.
+- Verificado (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; repuesto desde la tarjeta;
+  «Hecho»; enderezado con aprobación; residual fuera (✖ y paso marcado); un plano ↔ dos planos; aceite ↔ grasa; sello ↔
+  empaquetadura; torque nuevo; giro con roce; todo persiste al recargar; informe nuevo (sin trabajos, balanceo sin datos);
+  el ejemplo de la v1.6.0 migra (`d.rep` vacío) y genera PDF; Acueducto sin cambios; PDF revisado; axe WCAG A/AA 0 violaciones
+  (paso, hoja de repuesto, Cierre); sin scroll horizontal ni errores de consola; `npm run build` limpio (dist/formularios 46
+  archivos). En **juankpc** ya está `astro` en `node_modules` (Juan hizo `npm install`; actualizó `engines` del lock a 22.22).
+
+**Siguiente paso exacto (sesión 19):**
+1. Juan hace `git push`, abre la app (debe decir v1.7.0; si no, Ajustes → Buscar actualización), restaura
+   `informe-ejemplo-bomba.json` y revisa Reparación (idealmente con su papá).
+2. Programar **Pruebas en taller** (§3.11, si `alcance.pruebas`: hidrostática si se soldó la carcasa — presión de prueba, PMT,
+   duración, fluido, resultado, lecturas cada 5 min —; giro o banco: rpm, presiones, caudal, temperaturas, fuga del sello).
+   Luego Montaje y alineación («dejado», reutilizar `sitio.js`), Puesta en marcha e Historial por TAG.
+3. Decisiones de esta sesión sin el papá (cambiables en `calc.js`/`schema.js`): procesos de reparación de la lista; balanceo con
+   reparto en mitades entre planos; torque por perno sin secuencia por pasos; rodamientos ocultos en vertical turbina.
+   Siguen abiertas las de las sesiones 17 (punto 3), 16 (punto 3), 15 (punto 3), 14 (punto 3) y 11 (punto 4).
+
 ## Sesión 17 (01-dic-2026): Formularios SOLVERS v1.6.0 — END y Diagnóstico de Bombas
 
 **Hecho (sesión 17, en juankpc):** pasos **END** (9.º, condicional) y **Diagnóstico** (10.º) del formulario Mantenimiento de
@@ -545,3 +597,5 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-30 | 14 | Formularios v1.3.0: Mantenimiento de bombas (General, Equipo, Bomba, Eje con dibujo a escala, Mediciones encontrado/dejado con criterios por perfil, Cierre y PDF), ejemplo importable, actualización forzada de la app. |
 | 2026-12-01 | 15 | Segunda PC (juankpc) con el repo clonado. Formularios v1.4.0: paso Sitio y desmontaje de Bombas (lecturas operando, pata coja, tensión de tuberías, alineación encontrada con tolerancias por rpm, base, fotos con leyenda), fases condicionales genéricas, PDF y ejemplo actualizados. |
 | 2026-12-01 | 16 | Formularios v1.5.0: pasos Recepción (tal como llega, juego axial con criterio, aceite, fotos obligatorias) y Desarme (fichas por componente con estado, daño, rodamientos, fotos) de Bombas; PDF y ejemplo actualizados. |
+| 2026-12-01 | 17 | Formularios v1.6.0: pasos END (una ficha por ensayo, rechazable pasa al diagnóstico) y Diagnóstico interno (lista armada sola, trabajo por componente) de Bombas; PDF y ejemplo actualizados. |
+| 2026-12-01 | 18 | Formularios v1.7.0: paso Reparación y ensamble de Bombas (trabajos del diagnóstico, repuestos, balanceo con admisible ISO 21940-11, dejado, rodamientos, torques, sello, lubricación, giro final); campos condicionales `when` en el motor; PDF y ejemplo actualizados. |
