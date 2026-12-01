@@ -115,5 +115,6 @@ export function fotosInforme(d) {
   if (d.rep && d.rep.bal && d.rep.bal.si) add(d.rep.bal.fotos, 'Balanceo');
   add(d.rep && d.rep.fotos, 'Ensamble');
   add(d.prue && d.prue.fotos, 'Pruebas');
+  add(d.monta && d.monta.fotos, 'Montaje');
   return out;
 }

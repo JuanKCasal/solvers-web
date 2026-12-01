@@ -2,6 +2,62 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 20 (01-dic-2026): Formularios SOLVERS v1.9.0 — Montaje y alineación de Bombas
+
+**Hecho (sesión 20, en juankpc):** paso **Montaje** (13.º, «Montaje y alineación», propuesta §3.12) del formulario
+Mantenimiento de bombas, app **v1.9.0** (`montaje.js` nuevo en `ASSETS`). Pasos: General · Equipo · Bomba · Sitio · Recepción ·
+Desarme · Eje · Mediciones · END · Diagnóstico · Reparación · Pruebas · Montaje · Cierre.
+- **Cuándo aplica:** si `alcance.monta` **o** `alcance.alineacion` (esta viene encendida por defecto: garantía). El aviso
+  «no aplica» enciende «Alineación y arranque». Base, lechada, nivel y torque de anclaje solo si Solvers monta.
+- **Datos:** `d.monta = { fecha, resp, base: { estado, lechada, vacios, nivL, nivT }, torqU, torqAnc, torqPatas, pc: { b, m },
+  ten: { suc, des }, alin: { metodo, enc, obj, dej, calzas }, acople[], giroMotor, guarda, jet: { guardaNC, motorEx, tierra },
+  obs, fotos[] }`; `montaStats` y `montaBase` en `calc.js`; `migrate()` crea `d.monta` en informes viejos (sin subir `DATA_V`).
+- **Encontrado al desmontar** (si Solvers desmonta): resumen automático del paso Sitio (pata coja, tuberías, alineación ✔/✖).
+- **Base:** estado, lechada (epóxica/cementicia nueva, existente), vacíos por golpeteo y **nivel longitudinal y transversal**
+  en mm/m con criterio **≤ 0,167 mm/m (0,002 pulg/pie), API RP 686 cap. 5** (`NIV_MAX`, `FUENTE_NIV`).
+- **Ya montada · dejado** (`slotMontaVerif`): pata coja por pata (bomba y motor) y tensión de tuberías **al apretar** las bridas,
+  con los mismos criterios del perfil que el paso Sitio.
+- **Torques:** unidad N·m / lb·ft (`unitK`), pernos de anclaje (si monta) y pernos de las patas.
+- **Alineación** (`slotMontaAlin`): método y tabla **Encontrada / Objetivo / Dejada** por fila (vertical y horizontal, paralela y
+  angular, con signo). Objetivo = lectura en frío por crecimiento térmico (vacío = 0). Se evalúa **|dejada − objetivo|** con la
+  tolerancia por rpm de ⚙ (la del paso Sitio, DOE); la encontrada solo se informa («N fuera, normal antes de corregir»).
+  Datos del paso Bomba a la vista (rpm, DBSE, acople). Calzas (texto).
+- **Acople, giro y guarda:** checklist del acople, giro de la bomba (del paso Bomba), **sentido de giro del motor
+  desacoplado** (Correcto / Corregido / No se verificó), guarda instalada. Perfil Jet A-1: guarda no chispeante, motor a prueba
+  de explosión y puesta a tierra (práctica recomendada). Fotos del montaje (fase «Montaje» del anexo).
+- Paso marcado si: pata coja, tuberías, nivel o alineación dejada ✖, o giro «No se verificó». Listo: las 4 filas dejadas,
+  giro verificado y guarda instalada.
+- PDF: sección «Montaje y alineación» (o «Alineación» si solo se alinea) después de Pruebas: datos, base, tabla de
+  verificaciones dejado (pata coja, tuberías, nivel), tabla de alineación encontrada/objetivo/dejada/tolerancia, giro del motor y
+  guarda coloreados, torques, calzas, acople, Jet A-1, observaciones y F-n. Las fuentes entran en «Normas y criterios».
+- **Ejemplo** regenerado (`informe-ejemplo-bomba.json`, 1,46 MB, 22 fotos): lechada epóxica nueva, nivel 0,08/0,12 mm/m,
+  pata coja y tuberías dentro, alineación 0,35 / 0,8 / −0,22 / 0,6 → −0,04 (objetivo −0,05) / 0,1 / 0,01 / 0,05, giro correcto,
+  guarda, 3 fotos. **Fotos reales:** el generador usa `docs/formularios/ejemplos/fotos-bomba/<id>.jpg` si existe (lo reduce a
+  1600 px y corrige w/h). Juan va a generarlas con Gemini (Nano Banana) con los prompts de `fotos-bomba/PROMPTS.md`; los id:
+  `ejemplo-bomba-sitio-1`, `-recep-1…6`, `-des-marcas`, `-des-imp`, `-des-rodla1`, `-des-rodla2`, `-foto-1`, `-foto-2`,
+  `-des-end-eje`, `-rep-bal`, `-rep-rotor`, `-rep-fin`, `-rep-man0`, `-rep-man30`, `-monta-calzas`, `-monta-laser`,
+  `-monta-guarda` (todos con el prefijo `ejemplo-bomba`).
+- Verificado en la nube (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; dejada fuera (✖ y
+  paso marcado); pata coja fuera; giro «No se verificó» marca el paso; N·m ↔ lb·ft; persiste al recargar; sin «monta» se ocultan
+  base y anclaje; sin «monta» ni «alineación» → aviso «no aplica» → botón; informe viejo sin `d.monta` y con perfil Jet migra y
+  genera PDF; PDF revisado; axe WCAG A/AA 0 violaciones (Montaje y Cierre); sin scroll horizontal ni errores de consola;
+  `npm run build` limpio (dist/formularios 48 archivos).
+
+**Siguiente paso exacto (sesión 21):**
+1. Juan hace `git push`, abre la app (debe decir v1.9.0; si no, Ajustes → Buscar actualización), borra el ejemplo viejo,
+   restaura `informe-ejemplo-bomba.json` y revisa Montaje (idealmente con su papá).
+2. Si Juan ya tiene las fotos de Nano Banana en `fotos-bomba/`: correr `python generar-ejemplo-bomba.py` (Pillow) y revisar el
+   PDF con fotos reales. Ojo: suben el tamaño del JSON y del repo (público; son fotos generadas, sin datos reales).
+3. Programar **Puesta en marcha** (§3.13, si `alcance.alineacion`): lista previa al arranque (lubricación, sello y plan, cebada
+   y venteada, válvulas, guarda, instrumentos, permisos, sentido de giro → precargar del paso Montaje), lecturas de arranque en el
+   tiempo (0, 15, 30, 60 min…: P. succión/descarga, caudal, corriente por fase, tensión, rpm, temperaturas de cojinetes bomba y
+   motor, fuga del sello, ruido/cavitación) reutilizando el patrón de `slotTemps`, vibración solo como reporte anexo, resultado y
+   representante del cliente. Luego **Historial por TAG** (§3.15).
+4. Decisiones de esta sesión sin el papá (cambiables en `calc.js`/`schema.js`): el paso aparece también si solo se alinea;
+   objetivo térmico por fila (dejada − objetivo); la encontrada no marca el paso; nivel con API RP 686 (0,167 mm/m);
+   torque de anclaje y de patas como un valor cada uno (sin tabla por perno); giro «No se verificó» marca el paso; guarda
+   obligatoria para «listo». Siguen abiertas las de las sesiones 19, 18, 17, 16, 15, 14 (punto 3) y 11 (punto 4).
+
 ## Sesión 19 (01-dic-2026): Formularios SOLVERS v1.8.0 — Pruebas en taller de Bombas
 
 **Hecho (sesión 19, en juankpc):** paso **Pruebas** (12.º, condicional: solo si `alcance.pruebas`, con aviso «no aplica»;
@@ -646,3 +702,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-12-01 | 17 | Formularios v1.6.0: pasos END (una ficha por ensayo, rechazable pasa al diagnóstico) y Diagnóstico interno (lista armada sola, trabajo por componente) de Bombas; PDF y ejemplo actualizados. |
 | 2026-12-01 | 18 | Formularios v1.7.0: paso Reparación y ensamble de Bombas (trabajos del diagnóstico, repuestos, balanceo con admisible ISO 21940-11, dejado, rodamientos, torques, sello, lubricación, giro final); campos condicionales `when` en el motor; PDF y ejemplo actualizados. |
 | 2026-12-01 | 19 | Formularios v1.8.0: paso Pruebas en taller de Bombas (hidrostática con criterio API 610 y lecturas cada 5 min; giro o banco con temperaturas en el tiempo); unidad variable `unitK` en el motor; PDF y ejemplo actualizados. |
+| 2026-12-01 | 20 | Formularios v1.9.0: paso Montaje y alineación de Bombas (base, lechada y nivel API RP 686; pata coja y tuberías dejado; alineación encontrada/objetivo/dejada con tolerancia por rpm; torques, giro del motor, guarda, Jet A-1); PDF y ejemplo actualizados; generador acepta fotos reales (`fotos-bomba/`) y prompts de Nano Banana para ellas. |

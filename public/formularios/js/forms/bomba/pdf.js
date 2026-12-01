@@ -1,6 +1,7 @@
 // Mantenimiento de bombas · PDF (A4; estándar §4 y propuesta §4).
 // Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones,
-// END, Diagnóstico, Reparación y ensamble, Pruebas en taller y Cierre; montaje y arranque se suman al programarlas.
+// END, Diagnóstico, Reparación y ensamble, Pruebas en taller, Montaje y alineación y Cierre; la puesta en marcha se suma
+// al programarla.
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fechaVE } from '../../util.js';
 import { desdeMm } from '../../unidades.js';
@@ -10,8 +11,8 @@ import { calVencida } from '../../equipo.js';
 import { ejeGeom } from './eje.js';
 import { fotosInforme } from './fotos.js';
 import {
-  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, accionCls, FUENTE_BAL, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
-  PATAS, ALIN_FILAS, esRodamiento, COLS_T, RES_HID, RES_GIRO, FUGA_SELLO, FUENTE_HID, FUENTE_TEMP, HID_MIN
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, montaStats, accionCls, FUENTE_BAL, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
+  PATAS, ALIN_FILAS, esRodamiento, COLS_T, RES_HID, RES_GIRO, FUGA_SELLO, FUENTE_HID, FUENTE_TEMP, HID_MIN, GIRO_MOTOR
 } from './calc.js';
 
 const v = (x, suf = '') => (x === null || x === undefined || x === '' ? '—' : `${x}${suf}`);
@@ -92,8 +93,9 @@ export async function generarPdfInforme(d, s, rec) {
   const en = endStats(d);
   const dg = diagStats(d, s);
   const A0 = d.alcance || {};
+  const mo = montaStats(d, s);
   // Fotos del anexo (numeradas F-1…) antes de las tablas, para citarlas
-  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end) && (x.fase !== 'Pruebas' || A0.pruebas))
+  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end) && (x.fase !== 'Pruebas' || A0.pruebas) && (x.fase !== 'Montaje' || mo.aplica))
     .map((x, i) => {
       let cap = String(x.f.cap || '').trim();
       if (x.sub && cap.startsWith(x.sub)) cap = cap.slice(x.sub.length).replace(/^[\s·:,-]+/, '');
@@ -459,6 +461,73 @@ export async function generarPdfInforme(d, s, rec) {
     if (extraP.length) k.kv(extraP, 1, { lw: 26, wrap: [1] });
   }
 
+  /* Montaje y alineación */
+  if (mo.aplica) {
+    const Mo = d.monta || {};
+    const Bs = Mo.base || {};
+    const Al = Mo.alin || {};
+    const tu = Mo.torqU || 'N·m';
+    const tq = (x) => (num(x) === null ? '—' : `${fmt(num(x), 0)} ${tu}`);
+    k.h4(`${n++}. ${mo.monta ? 'MONTAJE Y ALINEACIÓN' : 'ALINEACIÓN'}${mo.out ? ` · ${mo.out} fuera de criterio` : ''}`, 40);
+    k.kv([
+      ['Fecha', v(fechaVE(Mo.fecha) || '')], ['Responsable', v(Mo.resp)], ['Alcance', mo.monta ? 'montaje y alineación' : 'alineación (garantía)'],
+      ['Método', v(Al.metodo)], ['rpm', v(B.rpm)], ['DBSE', num(B.dbse) !== null ? `${fmt(num(B.dbse), 1)} mm` : '—']
+    ], 3, { lw: 21 });
+    if (mo.monta) {
+      k.kv([['Base', v(Bs.estado)], ['Lechada', v(Bs.lechada)], ['Vacíos', v(Bs.vacios)]], 3, { lw: 21 });
+    }
+    const filasM = [];
+    const grupo = (arr) => (arr.some((x) => x.r === false) ? false : arr.some((x) => x.r === true) ? true : null);
+    const pcTxt = (arr) => arr.map((x, i) => (x.v !== null ? `${PATAS[i]} ${mmTxt(x.v)}` : null)).filter(Boolean).join(' · ');
+    [['b', 'Pata coja · bomba'], ['m', 'Pata coja · motor']].forEach(([g, l]) => {
+      const arr = mo.pc[g];
+      if (!arr.some((x) => x.v !== null)) return;
+      filasM.push([l, { t: pcTxt(arr), align: 'right' }, resCell(grupo(arr)), critTxt(mo.cPC, null, s, { mm: true }), (mo.cPC && mo.cPC.fuente) || '—']);
+    });
+    [['suc', 'Tensión de tuberías · succión'], ['des', 'Tensión de tuberías · descarga']].forEach(([kk, l]) => {
+      const x = mo.ten[kk];
+      if (x.v === null) return;
+      filasM.push([l, { t: dos(x.v, s), align: 'right' }, resCell(x.r), critTxt(mo.cTen, null, s, { mm: true }), (mo.cTen && mo.cTen.fuente) || '—']);
+    });
+    [['L', 'Nivel de la base · longitudinal'], ['T', 'Nivel de la base · transversal']].forEach(([kk, l]) => {
+      const x = mo.niv[kk];
+      if (x.v === null) return;
+      filasM.push([l, { t: `${fmt(Math.abs(x.v), 3)} mm/m`, align: 'right' }, resCell(x.r), `≤ ${fmt(mo.cNiv.max, 3)} mm/m`, 'API RP 686, cap. 5']);
+    });
+    if (filasM.length) {
+      k.table([{ t: 'Verificación (montada)', w: 46 }, { t: 'Dejado', w: 44, align: 'right' }, { t: '', w: 7 }, { t: 'Criterio', w: 33 }, { t: 'Fuente', w: 56 }], filasM, { fs: 6.8, wrap: [1, 3, 4] });
+      k.nota('Pata coja en mm por pata, ya corregida. Tensión de tuberías: movimiento del eje al apretar los pernos de cada brida. Nivel sobre las superficies de montaje.');
+    }
+    const tol = mo.tol;
+    const alinF = ALIN_FILAS.filter((f) => { const x = mo.alin[f.k]; return x.enc !== null || x.obj !== null || x.dej !== null; });
+    if (alinF.length) {
+      const av = (x, f) => (x === null ? '—' : f.tipo === 'ang' ? `${fmt(x, 2)} mm/m` : dos(x, s));
+      k.table([{ t: 'Alineación', w: 34 }, { t: 'Encontrada', w: 33, align: 'right' }, { t: 'Objetivo', w: 30, align: 'right' }, { t: 'Dejada', w: 33, align: 'right' }, { t: '', w: 7 }, { t: 'Tolerancia', w: 49 }],
+        alinF.map((f) => {
+          const x = mo.alin[f.k];
+          const crit = tol && !tol.pend ? `≤ ${f.tipo === 'ang' ? fmt(tol.ang, 2) + ' mm/m' : mmTxt(tol.par) + ' mm'} (${fmt(tol.rpm, 0)} rpm)` : (tol && tol.pend) || 'Sin criterio';
+          return [f.l, { t: av(x.enc, f), align: 'right' }, { t: x.obj === null ? '0' : av(x.obj, f), align: 'right' }, { t: av(x.dej, f), align: 'right' }, resCell(x.r), crit];
+        }), { fs: 6.8, wrap: [5] });
+      k.nota(`Se evalúa la dejada: |dejada − objetivo| contra la tolerancia${tol && tol.fuente ? ` (${tol.fuente})` : ''}. Objetivo: lectura en frío por crecimiento térmico del fabricante (vacío = 0). Angular en mm/m (= milésimas por pulgada).`);
+    } else k.texto('Alineación: sin lecturas cargadas.');
+    const giroI = Mo.giroMotor ? GIRO_MOTOR.indexOf(Mo.giroMotor) : -1;
+    const giroC = Mo.giroMotor ? lvC(giroI === 0 ? 0 : giroI === 1 ? 1 : 2, Mo.giroMotor, giroI !== 0) : { t: 'Pendiente', color: GRIS };
+    const guardaC = Mo.guarda ? lvC(0, 'Instalada', false) : { t: 'Sin registrar', color: GRIS };
+    k.table([{ t: '', w: 26 }, { t: '', w: 67 }, { t: '', w: 26 }, { t: '', w: 67 }], [[
+      { t: 'Giro del motor', fill: CAB, color: AZUL, bold: true }, giroC, { t: 'Guarda', fill: CAB, color: AZUL, bold: true }, guardaC
+    ]], { head: false, fs: 7.4, rh: 5.4 });
+    const J = Mo.jet || {};
+    const jet = d.perfil === 'jet' ? [J.guardaNC && 'guarda no chispeante', J.motorEx && 'motor a prueba de explosión verificado', J.tierra && 'puesta a tierra y equipotencialidad verificadas'].filter(Boolean) : [];
+    const fm = refsTxt(Mo.fotos, nums);
+    const extraM = [
+      ['Torques', [mo.monta && num(Mo.torqAnc) !== null && `anclaje ${tq(Mo.torqAnc)}`, num(Mo.torqPatas) !== null && `patas ${tq(Mo.torqPatas)}`].filter(Boolean).join(' · ')],
+      ['Calzas', Al.calzas], ['Acople', (Mo.acople || []).join(', ')], ['Giro de la bomba', B.giro && `${B.giro}, visto desde el acople`],
+      ['Jet A-1', d.perfil === 'jet' ? (jet.length ? jet.join('; ') : 'verificaciones sin registrar') : ''],
+      ['Observaciones', Mo.obs], ['Fotos', fm]
+    ].filter((x) => x[1]);
+    if (extraM.length) k.kv(extraM, 1, { lw: 26, wrap: [1] });
+  }
+
   /* Cierre */
   k.h4(`${n++}. CIERRE`);
   k.kv([['Causa probable', (d.causas || []).join(', ') || '—'], ['Estado final', v(d.estadoFinal)], ['Justificación', v(d.causaObs)], ['Recomendaciones', v(d.recomendaciones)], ['Observaciones', v(d.obs)]], 1, { lw: 26, wrap: [1] });
@@ -469,6 +538,12 @@ export async function generarPdfInforme(d, s, rec) {
   if (rc.rAx !== null && rc.cAx && rc.cAx.fuente) fSitio.push(rc.cAx.fuente);
   if (A.pruebas && pr.hid.si) fSitio.push(FUENTE_HID);
   if (A.pruebas && pr.giro.hecho && pr.giro.n) fSitio.push(FUENTE_TEMP);
+  if (mo.aplica) {
+    if (mo.rPC !== null && mo.cPC) fSitio.push(mo.cPC.fuente);
+    if (mo.rTen !== null && mo.cTen) fSitio.push(mo.cTen.fuente);
+    if (mo.rNiv !== null) fSitio.push(mo.cNiv.fuente);
+    if (mo.rAlin !== null && mo.tol) fSitio.push(mo.tol.fuente);
+  }
   const fuentes = [...new Set([...fSitio.filter(Boolean), ...med.rows.filter((r) => r.c && r.c.fuente && (r.enc.v !== null || r.dej.v !== null)).map((r) => r.c.fuente), ...eje.rows.map((r) => r.st.crit && r.st.crit.fuente).filter(Boolean)])];
   k.texto(`Perfil ${perfil.l}: ${perfil.normas}. El valor del manual del fabricante manda cuando existe (filas marcadas «Fabricante»).`);
   if (fuentes.length) k.texto('Fuentes de los criterios aplicados: ' + fuentes.join('; ') + '.');

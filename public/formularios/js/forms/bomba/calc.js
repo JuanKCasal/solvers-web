@@ -344,7 +344,7 @@ export function medStats(d, s) {
 //             pc: { b: [P1..P4], m: [P1..P4] } (mm), ten: { suc, des } (mm),
 //             alin: { metodo, vp, va, hp, ha } (paralela en mm, angular en mm/m = milésimas por pulgada),
 //             base, lechada, pernos, obs, fotos[] }
-// Las mismas verificaciones se repiten «dejado» en Montaje y alineación (fase pendiente).
+// Las mismas verificaciones se repiten «dejado» en Montaje y alineación (montaStats, montaje.js).
 
 export const OBS_OPERANDO = ['Fuga de sello', 'Fuga de aceite', 'Ruido', 'Cavitación', 'Vibración perceptible', 'Calentamiento', 'Plan de sello con falla'];
 export const METODOS_ALIN = ['Láser', 'Comparadores (inverso)', 'Borde y cara'];
@@ -782,6 +782,84 @@ export function prueStats(d, s) {
 
   const listo = aplica && (hid.si || hecho) && (!hid.si || !!hid.res) && !!tipo && (!hecho || !!giro.res);
   return { aplica, u: P.presU || 'bar', sold, hid, giro, out: aplica && (hid.out || giro.out), listo };
+}
+
+/* ---------------------------- Montaje y alineación (propuesta §3.12) ---------------------------- */
+// d.monta = { fecha, resp,
+//   base: { estado, lechada, vacios, nivL, nivT (mm/m) }, torqU: 'N·m'|'lb·ft', torqAnc, torqPatas,
+//   pc: { b: [P1..P4], m: [P1..P4] } (mm, ya montada), ten: { suc, des } (mm, al apretar las bridas),
+//   alin: { metodo, enc: { vp, va, hp, ha }, obj: {…} (objetivo en frío por crecimiento térmico; vacío = 0), dej: {…}, calzas },
+//   acople[], giroMotor, guarda, jet: { guardaNC, motorEx, tierra }, obs, fotos[] }
+// El paso aplica si Solvers monta (alcance.monta) o hace la alineación de garantía (alcance.alineacion). Base, lechada,
+// nivel y torque de anclaje solo si monta. La desviación de la alineación es dejada − objetivo, contra la tolerancia por rpm.
+
+export const BASE_MONTA = ['Buena', 'Reparada', 'Fisurada', 'Corroída'];
+export const LECHADA_MONTA = ['Epóxica nueva', 'Cementicia nueva', 'Existente buena', 'Existente reparada'];
+export const VACIOS = ['Sin vacíos (golpeteo)', 'Vacíos rellenados', 'Con vacíos'];
+export const ACOPLE_MONTA = ['Elemento nuevo', 'Lubricado (rejilla / engranajes)', 'Pernos del acople con torque', 'Separación de cubos verificada'];
+export const GIRO_MOTOR = ['Correcto', 'Corregido', 'No se verificó'];
+export const NIV_MAX = 0.167;
+export const FUENTE_NIV = 'API RP 686, cap. 5: superficies de montaje a nivel ≤ 0,167 mm/m (0,002 pulg/pie), longitudinal y transversal';
+
+/** Asegura la forma de d.monta (informes viejos o recién migrados). */
+export function montaBase(d) {
+  if (!d.monta || typeof d.monta !== 'object') d.monta = {};
+  const M = d.monta;
+  if (!M.base || typeof M.base !== 'object') M.base = {};
+  if (!M.torqU) M.torqU = 'N·m';
+  if (!M.pc || typeof M.pc !== 'object') M.pc = {};
+  ['b', 'm'].forEach((g) => { if (!Array.isArray(M.pc[g])) M.pc[g] = ['', '', '', '']; });
+  if (!M.ten || typeof M.ten !== 'object') M.ten = {};
+  if (!M.alin || typeof M.alin !== 'object') M.alin = {};
+  ['enc', 'obj', 'dej'].forEach((c) => { if (!M.alin[c] || typeof M.alin[c] !== 'object') M.alin[c] = {}; });
+  if (!Array.isArray(M.acople)) M.acople = [];
+  if (!M.jet || typeof M.jet !== 'object') M.jet = {};
+  if (!Array.isArray(M.fotos)) M.fotos = [];
+  return M;
+}
+
+/** Evaluación del paso «Montaje»: pata coja y tensión (dejado), nivel de la base y alineación encontrada / dejada. */
+export function montaStats(d, s) {
+  const M = d.monta || {};
+  const A0 = d.alcance || {};
+  const aplica = !!(A0.monta || A0.alineacion);
+  const monta = !!A0.monta;
+  const cPC = critBase('pataCoja', d, s);
+  const cTen = critBase('tension', d, s);
+  const ev = (v, c) => ({ v, r: cumple(v === null ? null : Math.abs(v), c) });
+  const pc = {};
+  ['b', 'm'].forEach((g) => { pc[g] = PATAS.map((_, i) => ev(num(((M.pc || {})[g] || [])[i]), cPC)); });
+  const ten = { suc: ev(num((M.ten || {}).suc), cTen), des: ev(num((M.ten || {}).des), cTen) };
+  const Bs = M.base || {};
+  const cNiv = { max: NIV_MAX, fuente: FUENTE_NIV };
+  const niv = monta ? { L: ev(num(Bs.nivL), cNiv), T: ev(num(Bs.nivT), cNiv) } : { L: { v: null, r: null }, T: { v: null, r: null } };
+  const A = M.alin || {};
+  const tol = tolAlin(num((d.bomba || {}).rpm), s);
+  const alin = {};
+  ALIN_FILAS.forEach((f) => {
+    const lim = tol && !tol.pend ? tol[f.tipo] : null;
+    const enc = num((A.enc || {})[f.k]);
+    const obj = num((A.obj || {})[f.k]);
+    const dej = num((A.dej || {})[f.k]);
+    const o = obj === null ? 0 : obj;
+    const r = (x) => (x === null || lim === null || lim === undefined ? null : Math.abs(x - o) <= lim + 1e-9);
+    alin[f.k] = { enc, obj, dej, lim, desvEnc: enc === null ? null : enc - o, desv: dej === null ? null : dej - o, rEnc: r(enc), r: r(dej) };
+  });
+  const grupo = (arr) => (arr.some((x) => x.r === false) ? false : arr.some((x) => x.r === true) ? true : null);
+  const verif = [...pc.b, ...pc.m, ten.suc, ten.des, niv.L, niv.T];
+  const alinV = Object.values(alin);
+  const nDej = alinV.filter((x) => x.dej !== null).length;
+  const giroMotor = M.giroMotor || '';
+  const giroMal = giroMotor === GIRO_MOTOR[2];
+  const out = verif.filter((x) => x.r === false).length + alinV.filter((x) => x.r === false).length;
+  return {
+    aplica, monta, pc, ten, niv, cPC, cTen, cNiv, tol, alin,
+    rPC: grupo([...pc.b, ...pc.m]), rTen: grupo([ten.suc, ten.des]), rNiv: grupo([niv.L, niv.T]),
+    rAlin: grupo(alinV), rAlinEnc: grupo(alinV.map((x) => ({ r: x.rEnc }))),
+    n: verif.filter((x) => x.v !== null).length + alinV.filter((x) => x.enc !== null || x.dej !== null).length,
+    nDej, out, giroMotor, giroMal, guarda: !!M.guarda,
+    listo: aplica && nDej === ALIN_FILAS.length && !!giroMotor && !giroMal && !!M.guarda
+  };
 }
 
 /* ---------------------------- Textos ---------------------------- */

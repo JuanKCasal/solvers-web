@@ -3,10 +3,13 @@
 # tensión en la brida de descarga; con recepción (6 de 8 fotos), desarme con 22 fichas, 3 ensayos END (MT del eje
 # rechazable), diagnóstico con un trabajo por componente (uno sin decidir) y reparación y ensamble (7 de 8 trabajos hechos,
 # un reemplazo sin repuesto, balanceo en dos planos con reporte, torques, sello y lubricación) y pruebas en taller
-# (hidrostática 30 bar sin fugas por la voluta soldada y banco de 60 min con temperaturas); datos inventados
+# (hidrostática 30 bar sin fugas por la voluta soldada y banco de 60 min con temperaturas) y montaje y alineación
+# (lechada epóxica nueva, pata coja y tuberías corregidas, alineación encontrada → dejada con objetivo térmico); datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
+# Fotos reales: si existe fotos-bomba/<id de la foto>.jpg (o .jpeg/.png/.webp), se usa en vez del cuadro «FOTO DE EJEMPLO»
+# (se reduce a 1600 px de ancho). Los id están en este archivo (ejemplo-bomba-recep-1, ejemplo-bomba-monta-laser…).
 import base64, io, json, os, time
 from PIL import Image, ImageDraw, ImageFont
 
@@ -114,9 +117,9 @@ TRAB = {
     'c:ej-comp-21': ('Reemplazar', 'Juego completo de juntas (preventivo)'),
 }
 
-def foto_rep(clave, cap, color=(10, 124, 134)):
+def foto_rep(clave, cap, color=(10, 124, 134), fase='rep'):
     d, w, h = foto(cap, w=1200, h=675, color=color)
-    fid = f'ejemplo-bomba-rep-{clave}'
+    fid = f'ejemplo-bomba-{fase}-{clave}'
     fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': d}
     return {'id': fid, 'w': w, 'h': h, 'cap': cap}
 
@@ -275,6 +278,23 @@ data = {
         'obs': 'Banco del taller con motor de 30 kW; válvula de descarga estrangulada al 95 % del caudal nominal (ejemplo).',
         'fotos': [foto_rep('man0', 'Manómetro a los 0 min · 30,0 bar', (80, 80, 80)), foto_rep('man30', 'Manómetro a los 30 min · 29,9 bar', (80, 80, 80))]
     },
+    'monta': {
+        'fecha': '2026-11-26', 'resp': 'Supervisor Ejemplo',
+        'base': {'estado': 'Reparada', 'lechada': 'Epóxica nueva', 'vacios': 'Sin vacíos (golpeteo)', 'nivL': '0,08', 'nivT': '0,12'},
+        'torqU': 'N·m', 'torqAnc': '270', 'torqPatas': '110',
+        'pc': {'b': ['0,01', '0,02', '0,01', '0,02'], 'm': ['0,02', '0,01', '0,03', '0,02']},
+        'ten': {'suc': '0,02', 'des': '0,04'},
+        'alin': {'metodo': 'Láser',
+                 'enc': {'vp': '0,35', 'va': '0,8', 'hp': '-0,22', 'ha': '0,6'},
+                 'obj': {'vp': '-0,05', 'va': '', 'hp': '', 'ha': ''},
+                 'dej': {'vp': '-0,04', 'va': '0,1', 'hp': '0,01', 'ha': '0,05'},
+                 'calzas': 'Acero inoxidable; 2 por pata del motor (ejemplo)'},
+        'acople': ['Elemento nuevo', 'Pernos del acople con torque', 'Separación de cubos verificada'],
+        'giroMotor': 'Correcto', 'guarda': True, 'jet': {},
+        'obs': 'Se agregó un soporte en la tubería de descarga antes de alinear (ejemplo).',
+        'fotos': [foto_rep('calzas', 'Calzas bajo la pata del motor', (0, 27, 80), 'monta'), foto_rep('laser', 'Lectura final del alineador láser', (0, 27, 80), 'monta'),
+                  foto_rep('guarda', 'Guarda del acople instalada', (0, 27, 80), 'monta')]
+    },
     'causas': ['Desalineación', 'Tensión de tuberías'],
     'causaObs': 'Alineación encontrada fuera de tolerancia y tensión en la brida de descarga (ejemplo).',
     'recomendaciones': 'Corregir soportes de la tubería de descarga. Tener en almacén un juego de anillos y rodamientos (ejemplo).',
@@ -282,10 +302,46 @@ data = {
     'obs': 'INFORME DE EJEMPLO: datos inventados para probar la app.'
 }
 
+# Fotos reales en fotos-bomba/ (mismo id que la foto de ejemplo): reemplazan el cuadro y actualizan w/h en el informe
+REALES = os.path.join(AQUI, 'fotos-bomba')
+
+
+def real(fid):
+    for ext in ('.jpg', '.jpeg', '.png', '.webp'):
+        ruta = os.path.join(REALES, fid + ext)
+        if os.path.exists(ruta):
+            im = Image.open(ruta).convert('RGB')
+            if im.width > 1600:
+                im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, 'JPEG', quality=80)
+            return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode(), im.width, im.height
+    return None
+
+
+def tamano(x, fid, w, h):
+    if isinstance(x, dict):
+        if x.get('id') == fid and 'w' in x:
+            x['w'], x['h'] = w, h
+        for v in x.values():
+            tamano(v, fid, w, h)
+    elif isinstance(x, list):
+        for v in x:
+            tamano(v, fid, w, h)
+
+
+n_reales = 0
+for fid in list(fotos):
+    r = real(fid)
+    if r:
+        fotos[fid].update({'data': r[0], 'w': r[1], 'h': r[2]})
+        tamano(data, fid, r[1], r[2])
+        n_reales += 1
+
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.8.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.9.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False)
-print(dest, os.path.getsize(dest), 'bytes')
+print(dest, os.path.getsize(dest), 'bytes ·', len(fotos), 'fotos ·', n_reales, 'reales')

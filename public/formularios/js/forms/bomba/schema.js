@@ -11,7 +11,10 @@
 // admisible ISO 21940-11, medidas «dejado», rodamientos montados, torques, sello o empaquetadura, lubricación, giro final).
 // v1.8.0 (sesión 19): Pruebas en taller (si alcance.pruebas): hidrostática con el criterio de API 610 (1,5 × presión
 // máxima de trabajo, 30 min, sin fugas) y lecturas cada 5 min; giro o banco con temperaturas en el tiempo.
-// Pendiente: Montaje y alineación, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
+// v1.9.0 (sesión 20): Montaje y alineación (si alcance.monta o alcance.alineacion): base, lechada y nivel (si monta), pata
+// coja y tensión de tuberías «dejado», alineación encontrada / objetivo / dejada con la tolerancia por rpm, torques,
+// acople, sentido de giro del motor desacoplado, guarda y verificaciones de Jet A-1.
+// Pendiente: Puesta en marcha e Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
@@ -21,10 +24,11 @@ import { esc, num, fmt, todayISO, fechaVE, nombreInforme, shareOrDownload, downl
 import { icon } from '../../ui.js';
 import {
   DATA_V, TIPOS, PERFILES, perfilDe, perfilInforme, SINTOMAS, TRABAJOS, CAUSAS, ESTADO_FINAL, ROLES_BOMBA, TIPOS_INSTR_BOMBA,
-  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, fotosRecepReq, critTxt, resTxt,
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, montaStats, montaBase, fotosRecepReq, critTxt, resTxt,
   OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE,
   GRADOS_BAL, PIEZAS_BAL, PLANOS_BAL, METODOS_ROD, UNID_TORQUE, LUBRICANTE, VG, GIRO_FINAL, PRESERVACION, FUENTE_BAL,
-  UNID_PRES, FLUIDOS_HID, RES_HID, TIPOS_GIRO, FUGA_SELLO, OBS_GIRO, RES_GIRO, HID_FACTOR, HID_MIN, FUENTE_HID
+  UNID_PRES, FLUIDOS_HID, RES_HID, TIPOS_GIRO, FUGA_SELLO, OBS_GIRO, RES_GIRO, HID_FACTOR, HID_MIN, FUENTE_HID,
+  BASE_MONTA, LECHADA_MONTA, VACIOS, ACOPLE_MONTA, GIRO_MOTOR, NIV_MAX, FUENTE_NIV
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
 import { slotEje } from './eje.js';
@@ -36,6 +40,7 @@ import { slotEnd } from './end.js';
 import { slotDiag } from './diag.js';
 import { slotRep, slotRptos, slotTorq, slotRepDej, repBase } from './rep.js';
 import { slotHidLect, slotTemps, prueBase } from './pruebas.js';
+import { slotMontaVerif, slotMontaAlin } from './montaje.js';
 import { fmtLen } from '../../unidades.js';
 import { generarPdfInforme } from './pdf.js';
 
@@ -50,6 +55,8 @@ const hidOn = (d) => !!(PR(d).hid && PR(d).hid.si);
 const giroOn = (d) => { const t = (PR(d).giro || {}).tipo; return !!t && t !== TIPOS_GIRO[0]; };
 const bancoOn = (d) => (PR(d).giro || {}).tipo === 'Banco';
 const PU = { unitK: 'prue.presU', unit: 'bar' };
+const montaOn = (d) => !!(d.alcance && d.alcance.monta);
+const MU = { unitK: 'monta.torqU', unit: 'N·m' };
 const conTemp = (k) => (d) => { const m = (R(d)[k] || {}).metodo; return m === 'Calentador de inducción' || m === 'Baño de aceite'; };
 
 const sections = [
@@ -70,7 +77,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio y «Ensayos no destructivos» el paso END y «Pruebas en taller» el paso Pruebas; recepción, desarme, diagnóstico y reparación van siempre. Montaje y arranque se programan en las próximas versiones.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; «Ensayos no destructivos», el paso END; «Pruebas en taller», el paso Pruebas; «Solvers monta» o «Alineación y arranque», el paso Montaje. Recepción, desarme, diagnóstico y reparación van siempre. La puesta en marcha se programa en la próxima versión.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -359,6 +366,49 @@ const sections = [
     ]
   },
   {
+    id: 'monta', title: 'Montaje', heading: 'Montaje y alineación',
+    when: (d) => !!(d.alcance && (d.alcance.monta || d.alcance.alineacion)),
+    na: { text: 'Este paso aplica si Solvers monta la bomba en sitio o hace la alineación de garantía (se marca en «General», Alcance).', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
+    items: [
+      { type: 'date', k: 'monta.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'monta.resp', label: 'Responsable', half: true },
+      { type: 'auto', id: 'montaSitio', label: 'Encontrado al desmontar', when: (d) => !!(d.alcance && d.alcance.desmonta) },
+      ...si(montaOn, [
+        { type: 'heading', label: 'Base, lechada y nivel', help: 'Solo si Solvers monta la bomba en sitio.' },
+        { type: 'chips', k: 'monta.base.estado', label: 'Base', options: BASE_MONTA, otro: true, sm: true },
+        { type: 'chips', k: 'monta.base.lechada', label: 'Lechada (grout)', options: LECHADA_MONTA, otro: true, sm: true },
+        { type: 'seg', k: 'monta.base.vacios', label: 'Vacíos bajo la base', options: VACIOS, help: 'Prueba de golpeteo (sonido hueco) sobre la base ya con lechada.' },
+        { type: 'number', k: 'monta.base.nivL', label: 'Nivel longitudinal', unit: 'mm/m', half: true },
+        { type: 'number', k: 'monta.base.nivT', label: 'Nivel transversal', unit: 'mm/m', half: true },
+        { type: 'auto', id: 'montaNivel', label: `Criterio (≤ ${NIV_MAX.toLocaleString('es')} mm/m)` }
+      ]),
+      { type: 'heading', label: 'Ya montada · dejado' },
+      { type: 'slot', id: 'montaVerif' },
+      { type: 'heading', label: 'Torques' },
+      { type: 'seg', k: 'monta.torqU', label: 'Unidad de torque', options: ['N·m', 'lb·ft'] },
+      ...si(montaOn, [{ type: 'number', k: 'monta.torqAnc', label: 'Pernos de anclaje (base)', ...MU, half: true }]),
+      { type: 'number', k: 'monta.torqPatas', label: 'Pernos de las patas', ...MU, half: true, help: 'Bomba y motor a la base, después de alinear.' },
+      { type: 'heading', label: 'Alineación del acople', help: 'Con la bomba y el motor fríos, después de la pata coja y la tensión de tuberías.' },
+      { type: 'auto', id: 'montaRpm', label: 'Datos del paso «Bomba»' },
+      { type: 'slot', id: 'montaAlin' },
+      { type: 'text', k: 'monta.alin.calzas', label: 'Calzas bajo el motor', opt: true, placeholder: 'Acero inoxidable; cuántas por pata…' },
+      { type: 'heading', label: 'Acople, giro y guarda' },
+      { type: 'multi', k: 'monta.acople', label: 'Acople', options: ACOPLE_MONTA, sm: true },
+      { type: 'auto', id: 'montaGiro', label: 'Giro de la bomba' },
+      { type: 'seg', k: 'monta.giroMotor', label: 'Sentido de giro del motor desacoplado', options: GIRO_MOTOR, help: 'Con el acople suelto, antes de acoplar. «Corregido»: giraba al revés y se cambió la conexión.' },
+      { type: 'check', k: 'monta.guarda', label: 'Guarda del acople instalada' },
+      ...si((d) => d.perfil === 'jet', [
+        { type: 'heading', label: 'Jet A-1', help: 'Verificaciones del perfil de combustible de aviación (confirmar la especificación del cliente).' },
+        { type: 'check', k: 'monta.jet.guardaNC', label: 'Guarda del acople de material no chispeante' },
+        { type: 'check', k: 'monta.jet.motorEx', label: 'Motor a prueba de explosión: marcado, envolvente, prensaestopas y sellos de conduit en buen estado' },
+        { type: 'check', k: 'monta.jet.tierra', label: 'Continuidad de puesta a tierra y equipotencialidad de bomba, motor y base (práctica recomendada)' }
+      ]),
+      { type: 'textarea', k: 'monta.obs', label: 'Observaciones', rows: 2, opt: true, placeholder: 'Correcciones hechas, tuberías reajustadas, pendientes del cliente…' },
+      { type: 'heading', label: 'Fotos del montaje' },
+      { type: 'slot', id: 'montaFotos' }
+    ]
+  },
+  {
     id: 'cierre', title: 'Cierre',
     items: [
       { type: 'multi', k: 'causas', label: 'Causa probable de la falla', options: CAUSAS, sm: true },
@@ -398,6 +448,28 @@ function hidTxt(pr) {
   return `<span class="auto-txt">${pres} · ${dur}<small>${esc(FUENTE_HID)}.</small></span>`;
 }
 
+/** Textos automáticos del paso «Montaje»: lo encontrado al desmontar, el nivel de la base, rpm/DBSE y el giro. */
+function montaAutos(d, s, mo, si) {
+  const ok = (r) => (r === null ? '' : ` <span class="${r ? 'ok-t' : 'warn-t'}">${r ? '✔' : '✖'}</span>`);
+  const B = d.bomba || {};
+  const enc = [['Pata coja', si.rPC], ['Tensión de tuberías', si.rTen], ['Alineación', si.rAlin]].filter((x) => x[1] !== null);
+  const bs = (d.monta || {}).base || {};
+  const nivs = [['Long.', mo.niv.L], ['Transv.', mo.niv.T]].filter((x) => x[1].v !== null);
+  const rpm = num(B.rpm);
+  return {
+    montaSitio: enc.length
+      ? `<span class="auto-txt">${enc.map(([l, r]) => `${esc(l)}${ok(r)}`).join(' · ')}<small>Paso «Sitio»${si.out ? ': lo marcado ✖ se corrige ahora' : ''}.</small></span>`
+      : '<span class="auto-txt">Sin verificaciones en el paso «Sitio»</span>',
+    montaNivel: nivs.length
+      ? `<span class="auto-txt">${nivs.map(([l, x]) => `${l} ${esc(fmt(Math.abs(x.v), 3))} mm/m${ok(x.r)}`).join(' · ')}<small>${esc(FUENTE_NIV)}.</small></span>`
+      : `<span class="auto-txt">${bs.estado || bs.lechada ? 'Anota el nivel' : 'Nivel de precisión'} sobre las superficies de montaje<small>${esc(FUENTE_NIV)}. En pulgadas: mm/m = milésimas por pulgada.</small></span>`,
+    montaRpm: `<span class="auto-txt">${rpm === null ? '<span class="warn-t">Faltan las rpm</span>' : `${esc(fmt(rpm, 0))} rpm`}${num(B.dbse) !== null ? ` · DBSE ${esc(fmt(num(B.dbse), 1))} mm` : ''}${B.acople ? ` · acople ${esc(B.acople)}` : ''}<small>Las rpm eligen la tolerancia de alineación (⚙).</small></span>`,
+    montaGiro: B.giro
+      ? `<span class="auto-txt">${esc(B.giro)}, visto desde el acople<small>Paso «Bomba». El motor debe girar igual.</small></span>`
+      : '<span class="auto-txt warn-t">Sin dato: anótalo en «Bomba»</span>'
+  };
+}
+
 const corto = (p) => perfilDe(p).l.replace(' (petróleo)', '');
 
 const form = {
@@ -433,6 +505,7 @@ const form = {
       diag: { trab: {}, extra: [] },
       rep: { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] },
       prue: { presU: 'bar', hid: { lect: [] }, giro: { obs: [], temps: [] }, fotos: [] },
+      monta: { base: {}, torqU: 'N·m', pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: { enc: {}, obj: {}, dej: {} }, acople: [], jet: {}, fotos: [] },
       eje: { est: [], fotos: [] },
       med: {},
       causas: [], causaObs: '', recomendaciones: '', estadoFinal: '', obs: ''
@@ -453,6 +526,7 @@ const form = {
     if (!d.diag || typeof d.diag !== 'object') { d.diag = { trab: {}, extra: [] }; ch = true; }
     if (!d.rep || typeof d.rep !== 'object') { d.rep = { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] }; ch = true; }
     if (!d.prue || typeof d.prue !== 'object') { prueBase(d); ch = true; }
+    if (!d.monta || typeof d.monta !== 'object') { montaBase(d); ch = true; }
     return ch;
   },
 
@@ -469,7 +543,8 @@ const form = {
     const rc = recepStats(d, s);
     const ds = desStats(d);
     const en = endStats(d);
-    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0);
+    const mo = montaStats(d, s);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0) + (mo.aplica ? mo.out : 0);
     const partes = [`Perfil ${corto(perfilInforme(d, s))}`, ds.n && `${ds.n} componentes`, e.n && `${e.n} estaciones`, m.n && `${m.n} mediciones`].filter(Boolean).join(' · ');
     return `${esc(partes)}${fuera ? ` <span class="pill lv2">${fuera} fuera de criterio</span>` : ''}`;
   },
@@ -497,14 +572,15 @@ const form = {
     const dg = diagStats(d, s);
     const rp = repStats(d, s);
     const pr = prueStats(d, s);
+    const mo = montaStats(d, s);
     const p = perfilDe(perfilInforme(d, s));
-    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0) + (mo.aplica ? mo.out : 0);
     const strip = [
       { l: 'Perfil', v: corto(p.v) },
       { l: 'Reempl.', v: ds.n ? ds.reemplazar : '–', cls: ds.reemplazar ? 'lv2' : '' },
       { l: 'Eje', v: e.n ? `${e.n} est.` : '–', cls: e.out ? 'lv2' : '' },
       { l: 'Medic.', v: m.n || '–' },
-      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) || (en.aplica && en.conRes) ? 'lv0' : '' }
+      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) || (en.aplica && en.conRes) || (mo.aplica && mo.n) ? 'lv0' : '' }
     ];
     const axTxt = rc.ax === null
       ? (rc.cAx ? `${esc(critTxt(rc.cAx, null, s))}${rc.cAx.fuente ? ` · ${esc(rc.cAx.fuente)}` : ''}` : 'Sin criterio en este perfil')
@@ -516,7 +592,8 @@ const form = {
       hidSold: pr.sold.length
         ? `<span class="auto-txt warn-t">${esc(pr.sold.join(', '))} con soldadura<small>Reparación: API 610 pide la prueba hidrostática.</small></span>`
         : '<span class="auto-txt">Ninguna en la Reparación<small>Igual se puede hacer si el cliente la pide.</small></span>',
-      hidCrit: hidTxt(pr)
+      hidCrit: hidTxt(pr),
+      ...montaAutos(d, s, mo, si)
     };
     const warnSecs = new Set();
     if (e.out) warnSecs.add('eje');
@@ -527,6 +604,7 @@ const form = {
     if (en.aplica && en.rech) warnSecs.add('end');
     if (rp.bal.out || rp.giroMal) warnSecs.add('rep');
     if (pr.out || (pr.aplica && pr.sold.length && !pr.hid.si)) warnSecs.add('pruebas');
+    if (mo.aplica && (mo.out || mo.giroMal)) warnSecs.add('monta');
     const doneSecs = new Set();
     if (d.numero && d.cliente && d.tag) doneSecs.add('general');
     if ((d.participantes || []).length) doneSecs.add('equipo');
@@ -540,6 +618,7 @@ const form = {
     if (dg.n ? dg.pend === 0 : !!(d.diag && (d.diag.just || d.diag.fecha))) doneSecs.add('diag');
     if (rp.pend === 0 && rp.giro) doneSecs.add('rep');
     if (pr.listo) doneSecs.add('pruebas');
+    if (mo.listo) doneSecs.add('monta');
     if (d.estadoFinal) doneSecs.add('cierre');
     return { strip, autos, warnSecs, doneSecs };
   },
@@ -586,6 +665,12 @@ const form = {
       case 'prueFotos': return slotFotos(el, ctx, {
         lista: () => prueBase(ctx.d).fotos,
         cap: 'Pruebas', boton: 'Foto de la prueba', ayuda: 'Manómetro al inicio y al final de la hidrostática, bomba en el banco, termómetro, reporte.'
+      });
+      case 'montaVerif': return slotMontaVerif(el, ctx);
+      case 'montaAlin': return slotMontaAlin(el, ctx);
+      case 'montaFotos': return slotFotos(el, ctx, {
+        lista: () => montaBase(ctx.d).fotos,
+        cap: 'Montaje', boton: 'Foto del montaje', ayuda: 'Base y lechada, calzas, lectura final del alineador, guarda instalada, bomba montada.'
       });
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);
