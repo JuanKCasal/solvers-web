@@ -111,5 +111,6 @@ export function fotosInforme(d) {
   add(d.desarme && d.desarme.fotos, 'Desarme');
   ((d.desarme && d.desarme.comp) || []).forEach((c) => add(c.fotos, 'Desarme', c.nombre || 'Componente'));
   add(d.eje && d.eje.fotos, 'Eje');
+  ((d.end && d.end.ens) || []).forEach((e) => add(e.fotos, 'END', [e.pieza, e.metodo].filter(Boolean).join(' ') || 'Ensayo'));
   return out;
 }

@@ -1,6 +1,6 @@
 // Mantenimiento de bombas · PDF (registro interno, A4; estándar §4 y propuesta §4).
-// Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones
-// y Cierre; las demás fases (END, reparación, pruebas, montaje, arranque) se suman al programarlas.
+// Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones,
+// END, Diagnóstico y Cierre; las demás fases (reparación, pruebas, montaje, arranque) se suman al programarlas.
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fechaVE } from '../../util.js';
 import { desdeMm } from '../../unidades.js';
@@ -9,7 +9,7 @@ import { calVencida } from '../../equipo.js';
 import { ejeGeom } from './eje.js';
 import { fotosInforme } from './fotos.js';
 import {
-  ejeStats, medStats, sitioStats, recepStats, desStats, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, accionCls, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
   PATAS, ALIN_FILAS, esRodamiento
 } from './calc.js';
 
@@ -88,9 +88,11 @@ export async function generarPdfInforme(d, s, rec) {
   const sit = sitioStats(d, s);
   const rc = recepStats(d, s);
   const ds = desStats(d);
+  const en = endStats(d);
+  const dg = diagStats(d, s);
   const A0 = d.alcance || {};
   // Fotos del anexo (numeradas F-1…) antes de las tablas, para citarlas
-  const fotos = fotosInforme(d).filter((x) => x.fase !== 'Sitio' || A0.desmonta)
+  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end))
     .map((x, i) => {
       let cap = String(x.f.cap || '').trim();
       if (x.sub && cap.startsWith(x.sub)) cap = cap.slice(x.sub.length).replace(/^[\s·:,-]+/, '');
@@ -284,6 +286,47 @@ export async function generarPdfInforme(d, s, rec) {
     const obs = filas.filter((r) => r.x.obs).map((r) => `${r.m.label}: ${r.x.obs}`);
     k.nota(`Holguras y diámetros en mm; entre paréntesis en pulgadas. Anillos: holgura = Ø carcasa (mayor) - Ø impulsor (menor).${obs.length ? ' ' + obs.join('; ') + '.' : ''}`);
   } else k.texto('Sin mediciones cargadas.');
+
+  /* Ensayos no destructivos */
+  const En = d.end || {};
+  if (A.end) {
+    k.h4(`${n++}. ENSAYOS NO DESTRUCTIVOS${en.rech ? ` · ${en.rech} rechazable(s)` : ''}`, 30);
+    if (En.fecha || En.resp) k.kv([['Fecha', v(fechaVE(En.fecha) || '')], ['Responsable', v(En.resp)]], 2, { lw: 21 });
+    if (en.n) {
+      const resC = (r) => {
+        const i = r === 'Sin indicaciones' ? 0 : r === 'Aceptable' ? 1 : r === 'Rechazable' ? 2 : -1;
+        return i < 0 ? { t: 'Pendiente', color: GRIS } : { t: r, color: LV_TXT[i], fill: LV_FILL[i], bold: i === 2 };
+      };
+      k.table([
+        { t: 'Pieza', w: 30 }, { t: 'Método', w: 14 }, { t: 'Zona', w: 32 }, { t: 'Resultado', w: 24 }, { t: 'Indicaciones / valor', w: 34 },
+        { t: 'Reporte', w: 20 }, { t: 'Inspector', w: 22 }, { t: 'Fotos', w: 10 }
+      ], en.ens.map((e) => [
+        { t: e.pieza || '—', bold: e.res === 'Rechazable' }, e.metodo || '—', e.zona || '—', resC(e.res),
+        [e.det, e.obs].filter(Boolean).join('. ') || '—', e.reporte || '—', [e.insp, e.nivel && 'nivel ' + e.nivel].filter(Boolean).join(' · ') || '—', refsTxt(e.fotos, nums)
+      ]), { fs: 6.8, wrap: [0, 2, 4, 5, 6, 7] });
+      k.nota('VT visual · PT líquidos penetrantes · MT partículas magnéticas · UT ultrasonido. Los ensayos rechazables pasan al diagnóstico.');
+    } else k.texto('Sin ensayos cargados.');
+    if (En.obs) k.kv([['Observaciones', En.obs]], 1, { lw: 26, wrap: [1] });
+  }
+
+  /* Diagnóstico interno */
+  const Dg = d.diag || {};
+  k.h4(`${n++}. DIAGNÓSTICO INTERNO${dg.n ? ` · ${dg.n} componente(s)` : ''}`, 30);
+  if (Dg.fecha || Dg.resp) k.kv([['Fecha', v(fechaVE(Dg.fecha) || '')], ['Decidió', v(Dg.resp)]], 2, { lw: 21 });
+  if (dg.n) {
+    const accC = (a) => {
+      const c = accionCls(a);
+      const i = c === 'lv0' ? 0 : c === 'lv1' ? 1 : c === 'lv2' ? 2 : -1;
+      return i < 0 ? { t: 'Sin decidir', color: GRIS } : { t: a, color: LV_TXT[i], fill: LV_FILL[i], bold: true };
+    };
+    k.table([{ t: 'Componente', w: 36 }, { t: 'Hallazgos', w: 78 }, { t: 'Trabajo', w: 24 }, { t: 'Detalle', w: 48 }],
+      dg.items.map((it) => [{ t: it.nombre, bold: true }, it.hall.join('; ') || 'Agregado sin hallazgo', accC(it.acc), it.det || '']),
+      { fs: 6.8, wrap: [0, 1, 3] });
+    const res = ['Reparar', 'Reemplazar', 'Reacondicionar', 'Dejar igual'].filter((a) => dg.cuenta[a]).map((a) => `${dg.cuenta[a]} ${a.toLowerCase()}`);
+    k.nota(`Lista armada con las mediciones y el eje fuera de criterio, el juego axial de recepción, los ensayos rechazables y las fichas del desarme dañadas o para reemplazar.${res.length ? ' Decidido: ' + res.join(', ') + '.' : ''}${dg.pend ? ` ${dg.pend} sin decidir.` : ''}`);
+  } else k.texto('Sin hallazgos fuera de criterio ni trabajos agregados.');
+  if (dg.inst.length) k.kv([['Instalación (se corrige en el montaje)', dg.inst.join('; ')]], 1, { lw: 40, wrap: [1] });
+  if (Dg.just) k.kv([['Justificación', Dg.just]], 1, { lw: 26, wrap: [1] });
 
   /* Cierre */
   k.h4(`${n++}. CIERRE`);

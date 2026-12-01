@@ -478,6 +478,154 @@ export function desStats(d) {
   };
 }
 
+/* ---------------------------- Ensayos no destructivos (propuesta §3.7) ---------------------------- */
+// d.end = { fecha, resp, ens: [{ id, pieza, metodo, zona, res, det, reporte, insp, nivel, fotos[], obs }], obs }
+// Un ensayo «Rechazable» cuenta como fuera de criterio y pasa solo al Diagnóstico.
+
+export const METODOS_END = [
+  { v: 'VT', l: 'Visual' }, { v: 'PT', l: 'Líquidos penetrantes' }, { v: 'MT', l: 'Partículas magnéticas' },
+  { v: 'UT', l: 'Ultrasonido' }, { v: 'Dureza', l: 'Dureza' }
+];
+export const metodoTxt = (v) => (METODOS_END.find((x) => x.v === v) || {}).l || v || '';
+export const RES_END = ['Sin indicaciones', 'Aceptable', 'Rechazable'];
+export const resEndCls = (r) => (r === RES_END[0] ? 'lv0' : r === RES_END[1] ? 'lv1' : r === RES_END[2] ? 'lv2' : '');
+export const NIVELES_END = ['I', 'II', 'III'];
+// Piezas típicas (propuesta §3.7): botón rápido con la zona sugerida.
+export const PIEZAS_END = [
+  { pieza: 'Eje', zona: 'Chaveteros y cambios de sección', metodo: 'MT' },
+  { pieza: 'Impulsor', zona: 'Álabes y cubo', metodo: 'PT' },
+  { pieza: 'Carcasa / voluta', zona: 'Reparación por soldadura', metodo: 'PT' }
+];
+
+export function endStats(d) {
+  const E = d.end || {};
+  const ens = Array.isArray(E.ens) ? E.ens : [];
+  return {
+    ens, n: ens.length, conRes: ens.filter((e) => e.res).length,
+    rech: ens.filter((e) => e.res === 'Rechazable').length,
+    aplica: !!(d.alcance && d.alcance.end)
+  };
+}
+
+/* ---------------------------- Diagnóstico interno (propuesta §3.9) ---------------------------- */
+// d.diag = { fecha, resp, trab: { <clave>: { acc, det } }, extra: [{ id, nombre, comp }], just }
+// La lista se arma sola: fichas del desarme «Dañado»/«Reemplazar», mediciones y eje fuera de criterio, juego axial de
+// recepción y END rechazables. Cada hallazgo se pega al componente del desarme que corresponde (por nombre); si no hay
+// ficha, va a un componente genérico. Claves: «c:<id de la ficha>», «g:<nombre genérico>», «x:<id del trabajo agregado>».
+// Lo de la instalación en sitio (pata coja, tuberías, alineación) se lista aparte: se corrige en el montaje.
+
+export const ACCIONES = ['Reparar', 'Reemplazar', 'Reacondicionar', 'Dejar igual'];
+export const accionCls = (a) => (a === 'Reemplazar' ? 'lv2' : a === 'Reparar' || a === 'Reacondicionar' ? 'lv1' : a === 'Dejar igual' ? 'lv0' : '');
+const RE_EJE = /^eje( de la bomba)?$/i;
+const RE_ROD = /^rodamiento/i;
+const DIAG_MED = {
+  anilloDel: { re: /anillo.*(delanter|desgaste)/i, gen: 'Anillos de desgaste' },
+  anilloTras: { re: /anillo.*traser/i, gen: 'Anillos de desgaste' },
+  juegoAxial: { re: RE_ROD, gen: 'Rodamientos' },
+  radial: { re: RE_ROD, gen: 'Rodamientos' },
+  tirSello: { re: RE_EJE, gen: 'Eje' },
+  tirAcople: { re: RE_EJE, gen: 'Eje' },
+  tirImp: { re: RE_EJE, gen: 'Eje' },
+  asLA: { re: RE_EJE, gen: 'Eje' },
+  asLOA: { re: RE_EJE, gen: 'Eje' },
+  perpCaja: { re: /caja de sello|tapa de la carcasa/i, gen: 'Caja de sello' },
+  concCaja: { re: /caja de sello|tapa de la carcasa/i, gen: 'Caja de sello' },
+  alLA: { re: /caja de rodamientos/i, gen: 'Caja de rodamientos' },
+  alLOA: { re: /caja de rodamientos/i, gen: 'Caja de rodamientos' },
+  impDiam: { re: /^impulsor(es)?$/i, gen: 'Impulsor' },
+  frontal: { re: /^impulsor(es)?$/i, gen: 'Impulsor' },
+  garganta: { re: /buje de garganta/i, gen: 'Buje de garganta' },
+  bujTazon: { re: /bujes? de taz/i, gen: 'Bujes de tazón' },
+  bujLinea: { re: /bujes? de l[ií]nea/i, gen: 'Bujes de línea' },
+  rectLinea: { re: /^eje de l[ií]nea$/i, gen: 'Eje de línea' },
+  levante: { re: /tuerca de ajuste|collar de empuje/i, gen: 'Ajuste del impulsor' },
+  motorJuego: { re: /^motor/i, gen: 'Motor vertical' },
+  motorTir: { re: /^motor/i, gen: 'Motor vertical' },
+  aislamiento: { re: /^motor$/i, gen: 'Motor' },
+  devanados: { re: /^motor$/i, gen: 'Motor' }
+};
+const norm = (x) => String(x || '').trim().toLowerCase();
+
+/** Lista del diagnóstico: { items: [{ key, nombre, hall[], estado, sug, acc, det, extra }], inst[], n, dec, pend, cuenta }. */
+export function diagStats(d, s) {
+  const G = d.diag || {};
+  const trab = G.trab || {};
+  const comps = ((d.desarme || {}).comp || []).filter((c) => c && c.id);
+  const items = new Map();
+  const item = (key, nombre, c = null) => {
+    if (!items.has(key)) items.set(key, { key, nombre, hall: [], estado: c ? c.estado : '', comp: c ? c.id : null, extra: null });
+    return items.get(key);
+  };
+  const pegar = (re, gen, txt) => {
+    const m = comps.filter((c) => re.test(String(c.nombre || '').trim()));
+    if (m.length) m.forEach((c) => item('c:' + c.id, c.nombre, c).hall.push(txt));
+    else item('g:' + gen, gen).hall.push(txt);
+  };
+  const L = (v, m) => valTxt(v, m, s, { ambas: false });
+
+  // 1. Fichas del desarme
+  comps.forEach((c) => {
+    if (c.estado !== 'Dañado' && c.estado !== 'Reemplazar') return;
+    const det = [(c.danos || []).join(', '), c.ubic].filter(Boolean).join(' · ');
+    item('c:' + c.id, c.nombre, c).hall.push(`Desarme: ${c.estado.toLowerCase()}${det ? ' · ' + det : ''}`);
+  });
+  // 2. Recepción: juego axial tal como llega
+  const rc = recepStats(d, s);
+  if (rc.rAx === false) pegar(RE_ROD, 'Rodamientos', `Juego axial al llegar ${L(rc.ax)} (${critTxt(rc.cAx, null, s)})`);
+  // 3. Levantamiento del eje
+  ejeStats(d, s).rows.filter((r) => r.st.out).forEach((r) => {
+    const q = r.st.motivos.map((x) => (x === 'TIR' ? `TIR ${L(r.st.tir)} (${critTxt(r.st.crit, null, s)})` : x)).join(', ');
+    pegar(RE_EJE, 'Eje', `Eje est. ${r.L} ${(r.e.desc || funcionDe(r.e.funcion).l).toLowerCase()}: ${q}`);
+  });
+  // 4. Mediciones encontradas fuera de criterio
+  medStats(d, s).rows.filter((r) => r.rEnc === false).forEach((r) => {
+    const t = DIAG_MED[r.m.key] || { re: /$^/, gen: r.m.grupo };
+    pegar(t.re, t.gen, `${r.m.label} ${L(r.enc.v, r.m)} (${critTxt(r.c, r.m, s)})`);
+  });
+  // 5. END rechazables
+  if (d.alcance && d.alcance.end) {
+    endStats(d).ens.filter((e) => e.res === 'Rechazable').forEach((e) => {
+      const txt = `END ${e.metodo || ''} rechazable${e.zona ? ' en ' + e.zona.toLowerCase() : ''}${e.det ? ' · ' + e.det : ''}`.replace('  ', ' ');
+      const c = comps.find((x) => norm(x.nombre) === norm(e.pieza));
+      if (c) item('c:' + c.id, c.nombre, c).hall.push(txt);
+      else item('g:' + (String(e.pieza || '').trim() || 'Pieza sin nombre'), String(e.pieza || '').trim() || 'Pieza sin nombre').hall.push(txt);
+    });
+  }
+  // 6. Trabajos agregados a mano
+  (Array.isArray(G.extra) ? G.extra : []).forEach((x) => {
+    const c = x.comp && comps.find((q) => q.id === x.comp);
+    const it = c ? item('c:' + c.id, c.nombre, c) : item('x:' + x.id, x.nombre || 'Trabajo');
+    if (!it.extra) it.extra = x.id;
+  });
+
+  const lista = [...items.values()].map((it) => {
+    const t = trab[it.key] || {};
+    return { ...it, acc: t.acc || '', det: t.det || '', sug: it.estado === 'Reemplazar' ? 'Reemplazar' : '' };
+  });
+  // Orden: fichas en el orden del desarme, después genéricos y agregados
+  const pos = new Map(comps.map((c, i) => [c.id, i]));
+  lista.sort((a, b) => (a.comp !== null ? pos.get(a.comp) : 1e6) - (b.comp !== null ? pos.get(b.comp) : 1e6));
+
+  // Instalación en sitio (si Solvers desmontó)
+  const inst = [];
+  const si = sitioStats(d, s);
+  if (si.aplica) {
+    [['b', 'bomba'], ['m', 'motor']].forEach(([g, l]) => {
+      const f = si.pc[g].map((x, i) => (x.r === false ? `${PATAS[i]} ${L(x.v)}` : null)).filter(Boolean);
+      if (f.length) inst.push(`Pata coja del ${l}: ${f.join(', ')} (${critTxt(si.cPC, null, s)})`);
+    });
+    [['suc', 'succión'], ['des', 'descarga']].forEach(([kk, l]) => {
+      if (si.ten[kk].r === false) inst.push(`Tensión de la tubería de ${l}: ${L(si.ten[kk].v)} (${critTxt(si.cTen, null, s)})`);
+    });
+    const al = ALIN_FILAS.filter((f) => si.alin[f.k].r === false).map((f) => f.l.toLowerCase());
+    if (al.length) inst.push(`Alineación encontrada fuera de tolerancia: ${al.join(', ')}`);
+  }
+  const cuenta = {};
+  ACCIONES.forEach((a) => { cuenta[a] = lista.filter((x) => x.acc === a).length; });
+  const dec = lista.filter((x) => x.acc).length;
+  return { items: lista, inst, n: lista.length, dec, pend: lista.length - dec, cuenta, nSug: lista.filter((x) => !x.acc && x.sug).length };
+}
+
 /* ---------------------------- Textos ---------------------------- */
 
 const esLong = (m) => !m || (m.kind !== 'num' && m.kind !== 'fases');

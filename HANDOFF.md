@@ -2,6 +2,48 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 17 (01-dic-2026): Formularios SOLVERS v1.6.0 — END y Diagnóstico de Bombas
+
+**Hecho (sesión 17, en juankpc):** pasos **END** (9.º, condicional) y **Diagnóstico** (10.º) del formulario Mantenimiento de
+bombas, app **v1.6.0** (`sw.js` con `end.js` y `diag.js` en `ASSETS`, `config.js`). Pasos: General · Equipo · Bomba · Sitio ·
+Recepción · Desarme · Eje · Mediciones · END · Diagnóstico · Cierre.
+- **END** (`end.js`, `d.end`; solo si `alcance.end`, con aviso «no aplica»): fecha, responsable y **una ficha por ensayo**: pieza
+  (sugiere las del desarme), método VT/PT/MT/UT/Dureza, zona, resultado **Sin indicaciones / Aceptable / Rechazable**,
+  indicaciones o valor, N° de reporte, inspector (sugiere el equipo) y nivel I/II/III, fotos (indicación o reporte) y observación.
+  Botones rápidos «+ Eje / + Impulsor / + Carcasa / voluta» con zona y método sugeridos (`PIEZAS_END` en `calc.js`).
+  Rechazable suma en «Fuera», marca el paso y pasa al Diagnóstico.
+- **Diagnóstico** (`diag.js`, `d.diag = { fecha, resp, trab: {clave: {acc, det}}, extra[], just }`; `diagStats` en `calc.js`):
+  la lista se arma sola con las fichas del desarme Dañado/Reemplazar, el juego axial de recepción, las estaciones del eje y las
+  mediciones fuera de criterio y los END rechazables. Cada hallazgo se pega a la ficha del desarme por nombre (`DIAG_MED`:
+  anillos → anillos delanteros/traseros, juego axial → rodamientos, TIR y asientos → eje, alojamientos → caja de rodamientos…);
+  sin ficha va a un componente genérico. Por componente: **Reparar / Reemplazar / Reacondicionar / Dejar igual** + detalle;
+  «Reemplazar los N que el desarme marcó así»; «Agregar trabajo» (ficha del desarme o texto libre); lo de la instalación en
+  sitio (pata coja, tuberías, alineación) va aparte «se corrige en el montaje»; justificación. Listo cuando todo está decidido.
+- PDF: secciones «Ensayos no destructivos» (tabla con resultado coloreado y F-n) y «Diagnóstico interno» (componente,
+  hallazgos, trabajo coloreado, detalle; instalación y justificación) antes del Cierre; fotos END en el anexo.
+- Accesibilidad (arreglos que también tocan pasos viejos): número del paso actual en `--naranja-boton` y el de los hechos en
+  `#1e6e2d`; pasos «no aplica» con borde punteado en vez de opacidad; `.pill.lv0` con verde `#1e6e2d`; `.seg.wrap` ya no
+  hereda el margen/padding de `.wrap` (el contenedor de página), que encogía el segmentado del Estado en la hoja del desarme.
+- Ejemplo regenerado (`informe-ejemplo-bomba.json`, 942 KB, 14 fotos): 3 ensayos (MT del eje rechazable con foto, PT del impulsor
+  sin indicaciones, PT de la carcasa aceptable) y diagnóstico con 10 componentes (Rodamiento LOA sin decidir, Juntas agregado).
+- Verificado (Playwright Pixel 7 e iPhone 13, `service_workers='block'`, sobre `dist/` construido): restaurar el ejemplo; END y su
+  hoja; decidir y escribir detalle (persiste al recargar); agregar trabajo; un END rechazable nuevo aparece en el Diagnóstico y
+  sube «Fuera»; informe nuevo con END «no aplica» y diagnóstico vacío; el ejemplo de la v1.5.0 migra y genera PDF; PDF de 6 págs.
+  revisado; axe WCAG A/AA 0 violaciones (END, hojas, Diagnóstico); sin scroll horizontal ni errores de consola; `npm run build`
+  limpio (dist/formularios 45 archivos). El build se hizo en la nube: en **juankpc** `node_modules` está incompleto (no tiene
+  `astro`): conviene `npm install` ahí.
+
+**Siguiente paso exacto (sesión 18):**
+1. Juan hace `git push`, abre la app (debe decir v1.6.0; si no, Ajustes → Buscar actualización), restaura
+   `informe-ejemplo-bomba.json` y revisa END y Diagnóstico (idealmente con su papá).
+2. Programar **Reparación, repuestos y balanceo** (propuesta §3.10: reparaciones por componente precargadas con lo decidido en el
+   Diagnóstico, repuestos, balanceo de taller externo con reporte anexado, ensamble «dejado», torques, sello instalado,
+   lubricación). Luego Pruebas en taller, Montaje y alineación («dejado», reutilizar `sitio.js`), Puesta en marcha e Historial por TAG.
+3. Decisiones de esta sesión sin el papá (cambiables en `calc.js`): resultados END en tres niveles; la instalación en sitio no es un
+   «trabajo» del diagnóstico sino una lista aparte; el radial de recepción no entra al diagnóstico (es referencia). Siguen abiertas
+   las de las sesiones 16 (punto 3), 15 (punto 3), 14 (punto 3) y 11 (punto 4).
+4. Ojo: `rec.section` guarda el índice del paso; los informes abiertos en «Cierre» con la v1.5.0 abren ahora en «END» (inofensivo).
+
 ## Sesión 16 (01-dic-2026): Formularios SOLVERS v1.5.0 — Recepción y Desarme de Bombas
 
 **Hecho (sesión 16, en juankpc; Juan decidió seguir sin las respuestas de su papá):** pasos **Recepción** (5.º) y **Desarme** (6.º)

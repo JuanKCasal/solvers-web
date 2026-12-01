@@ -5,7 +5,9 @@
 // alineación encontrada, base y fotos). Las fases condicionales usan sec.when / sec.na (app.js).
 // v1.5.0 (sesión 16): Recepción en taller (estado tal como llega, juego axial, aceite, fotos obligatorias) y Desarme
 // (marcas de posición y una ficha por componente: estado, daño, ubicación, fotos).
-// Pendiente: END, Diagnóstico, Reparación/balanceo, Pruebas, Montaje, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
+// v1.6.0 (sesión 17): Ensayos no destructivos (si alcance.end: una ficha por ensayo) y Diagnóstico interno (lista armada
+// sola con lo fuera de criterio y las fichas dañadas; trabajo por componente).
+// Pendiente: Reparación/balanceo, Pruebas, Montaje, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
@@ -15,7 +17,7 @@ import { esc, num, todayISO, fechaVE, safeName, shareOrDownload, download } from
 import { icon } from '../../ui.js';
 import {
   DATA_V, TIPOS, PERFILES, perfilDe, perfilInforme, SINTOMAS, TRABAJOS, CAUSAS, ESTADO_FINAL, ROLES_BOMBA, TIPOS_INSTR_BOMBA,
-  ejeStats, medStats, sitioStats, recepStats, desStats, fotosRecepReq, critTxt, resTxt,
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, fotosRecepReq, critTxt, resTxt,
   OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
@@ -24,6 +26,8 @@ import { slotMediciones } from './mediciones.js';
 import { slotSitio } from './sitio.js';
 import { slotFotos, slotFotosReq } from './fotos.js';
 import { slotDesarme } from './desarme.js';
+import { slotEnd } from './end.js';
+import { slotDiag } from './diag.js';
 import { fmtLen } from '../../unidades.js';
 import { generarPdfInforme } from './pdf.js';
 
@@ -45,7 +49,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; recepción y desarme van siempre; END, reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio y «Ensayos no destructivos» el paso END; recepción, desarme y diagnóstico van siempre. Reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -172,6 +176,29 @@ const sections = [
     items: [{ type: 'slot', id: 'mediciones' }]
   },
   {
+    id: 'end', title: 'END', heading: 'Ensayos no destructivos',
+    when: (d) => !!(d.alcance && d.alcance.end),
+    na: { text: 'Este paso aplica solo si se hacen ensayos no destructivos (se marca en «General», Alcance).', k: 'alcance.end', label: 'Ensayos no destructivos' },
+    items: [
+      { type: 'date', k: 'end.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'end.resp', label: 'Responsable', half: true },
+      { type: 'heading', label: 'Ensayos', help: 'Un ensayo «Rechazable» pasa solo al Diagnóstico.' },
+      { type: 'slot', id: 'end' },
+      { type: 'textarea', k: 'end.obs', label: 'Observaciones', rows: 2, opt: true, placeholder: 'Piezas que no se ensayan y por qué, preparación de superficie…' }
+    ]
+  },
+  {
+    id: 'diag', title: 'Diagnóstico', heading: 'Diagnóstico interno',
+    items: [
+      { type: 'note', html: 'La lista se arma sola con lo <b>fuera de criterio</b> y los componentes <b>dañados o para reemplazar</b>. Sin aprobación intermedia del cliente: queda como registro de lo decidido.' },
+      { type: 'date', k: 'diag.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'diag.resp', label: 'Decidió', half: true },
+      { type: 'heading', label: 'Trabajo por componente' },
+      { type: 'slot', id: 'diag' },
+      { type: 'textarea', k: 'diag.just', label: 'Justificación', rows: 3, opt: true, placeholder: 'Por qué se decidió así; qué revisar al montar…' }
+    ]
+  },
+  {
     id: 'cierre', title: 'Cierre',
     items: [
       { type: 'multi', k: 'causas', label: 'Causa probable de la falla', options: CAUSAS, sm: true },
@@ -216,6 +243,8 @@ const form = {
       sitio: { op: { obs: [] }, pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: {}, fotos: [] },
       recep: { estado: [], aceite: [], fotos: [] },
       desarme: { comp: [], fotos: [] },
+      end: { ens: [] },
+      diag: { trab: {}, extra: [] },
       eje: { est: [], fotos: [] },
       med: {},
       causas: [], causaObs: '', recomendaciones: '', estadoFinal: '', obs: ''
@@ -232,6 +261,8 @@ const form = {
     if (!d.sitio || typeof d.sitio !== 'object') { d.sitio = { op: { obs: [] }, pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: {}, fotos: [] }; ch = true; }
     if (!d.recep || typeof d.recep !== 'object') { d.recep = { estado: [], aceite: [], fotos: [] }; ch = true; }
     if (!d.desarme || typeof d.desarme !== 'object') { d.desarme = { comp: [], fotos: [] }; ch = true; }
+    if (!d.end || typeof d.end !== 'object') { d.end = { ens: [] }; ch = true; }
+    if (!d.diag || typeof d.diag !== 'object') { d.diag = { trab: {}, extra: [] }; ch = true; }
     return ch;
   },
 
@@ -247,7 +278,8 @@ const form = {
     const si = sitioStats(d, s);
     const rc = recepStats(d, s);
     const ds = desStats(d);
-    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0);
+    const en = endStats(d);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0);
     const partes = [`Perfil ${corto(perfilInforme(d, s))}`, ds.n && `${ds.n} componentes`, e.n && `${e.n} estaciones`, m.n && `${m.n} mediciones`].filter(Boolean).join(' · ');
     return `${esc(partes)}${fuera ? ` <span class="pill lv2">${fuera} fuera de criterio</span>` : ''}`;
   },
@@ -271,14 +303,16 @@ const form = {
     const si = sitioStats(d, s);
     const rc = recepStats(d, s);
     const ds = desStats(d);
+    const en = endStats(d);
+    const dg = diagStats(d, s);
     const p = perfilDe(perfilInforme(d, s));
-    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0);
     const strip = [
       { l: 'Perfil', v: corto(p.v) },
       { l: 'Reempl.', v: ds.n ? ds.reemplazar : '–', cls: ds.reemplazar ? 'lv2' : '' },
       { l: 'Eje', v: e.n ? `${e.n} est.` : '–', cls: e.out ? 'lv2' : '' },
       { l: 'Medic.', v: m.n || '–' },
-      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) ? 'lv0' : '' }
+      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) || (en.aplica && en.conRes) ? 'lv0' : '' }
     ];
     const axTxt = rc.ax === null
       ? (rc.cAx ? `${esc(critTxt(rc.cAx, null, s))}${rc.cAx.fuente ? ` · ${esc(rc.cAx.fuente)}` : ''}` : 'Sin criterio en este perfil')
@@ -293,6 +327,7 @@ const form = {
     if (ds.reemplazar || ds.danado) warnSecs.add('desarme');
     if (si.aplica && si.out) warnSecs.add('sitio');
     if (m.out || m.outDej) warnSecs.add('mediciones');
+    if (en.aplica && en.rech) warnSecs.add('end');
     const doneSecs = new Set();
     if (d.numero && d.cliente && d.tag) doneSecs.add('general');
     if ((d.participantes || []).length) doneSecs.add('equipo');
@@ -302,6 +337,8 @@ const form = {
     if (ds.n && ds.insp === ds.n) doneSecs.add('desarme');
     if (e.n) doneSecs.add('eje');
     if (m.n) doneSecs.add('mediciones');
+    if (en.aplica && en.n && en.conRes === en.n) doneSecs.add('end');
+    if (dg.n ? dg.pend === 0 : !!(d.diag && (d.diag.just || d.diag.fecha))) doneSecs.add('diag');
     if (d.estadoFinal) doneSecs.add('cierre');
     return { strip, autos, warnSecs, doneSecs };
   },
@@ -329,6 +366,8 @@ const form = {
         lista: () => { const D = ctx.d.desarme || (ctx.d.desarme = {}); if (!Array.isArray(D.fotos)) D.fotos = []; return D.fotos; },
         cap: 'Marcas de posición', boton: 'Foto de las marcas / del desarme', ayuda: 'Marcas de posición (match marks) y vistas generales. Las fotos de cada componente van en su ficha.'
       });
+      case 'end': return slotEnd(el, ctx);
+      case 'diag': return slotDiag(el, ctx);
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);
       case 'resumen': return slotResumen(el, ctx);

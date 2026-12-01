@@ -103,7 +103,7 @@ svg { flex-shrink: 0; }
 .pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 99px; background: #eef0f2; color: var(--oscuro); font-weight: 700; font-size: .74rem; white-space: nowrap; }
 .pill svg { width: 13px; height: 13px; }
 .pill.az { background: var(--azul-claro); color: var(--azul); }
-.pill.ok, .pill.lv0 { background: var(--lv0-bg); color: var(--lv0); }
+.pill.ok, .pill.lv0 { background: var(--lv0-bg); color: #1e6e2d; }
 .pill.lv1, .pill.y { background: var(--amar); color: #3b3000; }
 .pill.lv2, .pill.r { background: var(--lv2); color: #fff; }
 .tag { display: inline-block; background: var(--naranja-claro); color: var(--naranja-texto); font-weight: 700; font-size: .72rem; padding: 1px 7px; border-radius: 99px; }
@@ -153,9 +153,9 @@ svg { flex-shrink: 0; }
   background: var(--blanco); color: var(--oscuro); font: inherit; font-size: .85rem; white-space: nowrap; cursor: pointer;
 }
 .steps .n { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: #eef0f2; font-size: .72rem; font-weight: 700; align-items: center; justify-content: center; }
-.steps button.done .n { background: var(--lv0); color: #fff; }
+.steps button.done .n { background: #1e6e2d; color: #fff; }
 .steps button.on { background: var(--azul); border-color: var(--azul); color: #fff; }
-.steps button.on .n { background: var(--naranja); color: #fff; }
+.steps button.on .n { background: var(--naranja-boton); color: #fff; }
 .steps .dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--naranja); }
 .steps button.has-warn .dot { display: inline-block; }
 
@@ -492,8 +492,10 @@ details.fab .grid { margin-top: 8px; }
 .kpi.lv0 { background: #1f7a35; }
 
 /* ---------- Bombas · Sitio y desmontaje (v1.4.0) ---------- */
-.steps button.na { opacity: .55; }
-.steps button.na.on { opacity: 1; }
+.steps button.na { border-style: dashed; color: var(--suave); }
+.steps button.na .n { background: transparent; border: 1px dashed currentColor; }
+.steps button.na.on { color: #fff; }
+.steps button.na.on .n { background: var(--naranja-boton); border: 0; }
 .sec-na p { margin: 0; color: var(--oscuro); }
 .feet { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 6px; }
 .foot-g .lbl { margin-bottom: 4px; }
@@ -525,7 +527,19 @@ details.fab .grid { margin-top: 8px; }
 .li.comp { justify-content: space-between; min-height: 52px; }
 .li.comp .tx { flex: 1; }
 .li.comp .pill { flex: 0 0 auto; }
-.seg.wrap { flex-wrap: wrap; }
+.seg.wrap { flex-wrap: wrap; margin: 0; padding: 3px; max-width: none; } /* .wrap también es el contenedor de página */
 .seg.wrap button { flex: 1 1 40%; }
 .li .pill.lv0 { color: #1e6e2d; }
 .auto-txt { display: block; } .auto-txt small { display: block; margin-top: 2px; color: var(--suave); font-weight: 400; }
+
+/* Bombas · Diagnóstico interno */
+.dgs { margin-bottom: 8px; }
+.dg { border: 1px solid #e3e7ec; border-left: 4px solid var(--lv0); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 7px; background: var(--blanco); }
+.dg.pend { border-left-color: var(--naranja); }
+.dg-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dg ul, .dg-inst { margin: 0; padding-left: 18px; font-size: .82rem; color: var(--suave); }
+.dg-inst { margin-bottom: 8px; }
+.dg-det { width: 100%; min-height: 40px; }
+.dg .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dg .chips .chip { justify-content: center; }
+.sheet .fld > .seg { align-self: stretch; }

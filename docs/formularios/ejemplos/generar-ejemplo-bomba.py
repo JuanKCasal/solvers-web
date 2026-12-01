@@ -1,6 +1,7 @@
 # Genera docs/formularios/ejemplos/informe-ejemplo-bomba.json: un informe de ejemplo de «Mantenimiento de bombas»
 # (MB-EJEMPLO-001, bomba OH2 P-2101A con eje doblado, anillo delantero gastado, rodamiento LA dañado, desalineada y con
-# tensión en la brida de descarga; con recepción (6 de 8 fotos) y desarme con 22 fichas; datos inventados
+# tensión en la brida de descarga; con recepción (6 de 8 fotos), desarme con 22 fichas, 3 ensayos END (MT del eje
+# rechazable) y diagnóstico con un trabajo por componente (uno sin decidir); datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
@@ -97,6 +98,20 @@ for i, n in enumerate(COMP):
                  'marca': '7310 BECBM · marca de ejemplo' if n == 'Rodamiento LA' else ('6310-C3 · marca de ejemplo' if n == 'Rodamiento LOA' else ''),
                  'ubic': ubic, 'obs': obs, 'fotos': [foto_comp(c, cap) for c, cap in fs]})
 
+foto_mt = foto_comp('end-eje', 'Eje · MT · indicación en el chavetero')
+# Diagnóstico: claves «c:<id de la ficha>» (ej-comp-N = posición N en COMP, desde 1)
+TRAB = {
+    'c:ej-comp-1': ('Reparar', 'Soldadura y mecanizado de la lengüeta; PT después'),
+    'c:ej-comp-4': ('Reemplazar', 'Anillo nuevo mecanizado a holgura API'),
+    'c:ej-comp-5': ('Reemplazar', 'Anillo nuevo mecanizado a holgura API'),
+    'c:ej-comp-6': ('Dejar igual', 'Cuello del impulsor dentro de medida'),
+    'c:ej-comp-8': ('Reemplazar', 'Eje nuevo AISI 4140 según levantamiento'),
+    'c:ej-comp-12': ('Reacondicionar', 'Por el fabricante del sello'),
+    'c:ej-comp-14': ('Reemplazar', '7310 BECBM (par)'),
+    'c:ej-comp-16': ('Reparar', 'Encamisar el alojamiento LA'),
+    'c:ej-comp-21': ('Reemplazar', 'Juego completo de juntas (preventivo)'),
+}
+
 data = {
     'DATA_V': 1,
     'numero': 'MB-EJEMPLO-001', 'orden': 'OT-EJEMPLO', 'fechaInicio': '2026-11-10', 'fechaFin': '2026-11-27',
@@ -177,6 +192,26 @@ data = {
         'alLA': {'enc': {'a0': '110,012', 'a90': '110,026'}, 'dej': {'a0': '110,01', 'a90': '110,012'}, 'nom': '110', 'ajuste': 'H6', 'obs': 'Alojamiento ovalado: se encamisó'},
         'impDiam': {'enc': {'v': '254'}, 'dej': {'v': '254'}}
     },
+    'end': {
+        'fecha': '2026-11-13', 'resp': 'Inspector Ejemplo',
+        'ens': [
+            {'id': 'ej-end-1', 'pieza': 'Eje', 'metodo': 'MT', 'zona': 'Chavetero del acople', 'res': 'Rechazable',
+             'det': 'Indicación lineal de 4 mm (ejemplo)', 'reporte': 'END-EJ-117', 'insp': 'Inspector Ejemplo', 'nivel': 'II',
+             'obs': '', 'fotos': [foto_mt]},
+            {'id': 'ej-end-2', 'pieza': 'Impulsor', 'metodo': 'PT', 'zona': 'Álabes y cubo', 'res': 'Sin indicaciones',
+             'det': '', 'reporte': 'END-EJ-118', 'insp': 'Inspector Ejemplo', 'nivel': 'II', 'obs': '', 'fotos': []},
+            {'id': 'ej-end-3', 'pieza': 'Carcasa / voluta', 'metodo': 'PT', 'zona': 'Reparación por soldadura', 'res': 'Aceptable',
+             'det': 'Poro redondeado de 1 mm (ejemplo)', 'reporte': 'END-EJ-119', 'insp': 'Inspector Ejemplo', 'nivel': 'II',
+             'obs': 'Después de mecanizar la lengüeta.', 'fotos': []}
+        ],
+        'obs': 'Superficies limpiadas con solvente antes del ensayo (ejemplo).'
+    },
+    'diag': {
+        'fecha': '2026-11-13', 'resp': 'Supervisor Ejemplo',
+        'trab': {k: {'acc': a, 'det': t} for k, (a, t) in TRAB.items()},
+        'extra': [{'id': 'ej-dx-1', 'nombre': '', 'comp': 'ej-comp-21'}],
+        'just': 'Eje doblado hacia el voladizo; anillos y rodamientos dañados por la vibración. Revisar alineación y tuberías al montar (ejemplo).'
+    },
     'causas': ['Desalineación', 'Tensión de tuberías'],
     'causaObs': 'Alineación encontrada fuera de tolerancia y tensión en la brida de descarga (ejemplo).',
     'recomendaciones': 'Corregir soportes de la tubería de descarga. Tener en almacén un juego de anillos y rodamientos (ejemplo).',
@@ -185,7 +220,7 @@ data = {
 }
 
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.5.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.6.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:
