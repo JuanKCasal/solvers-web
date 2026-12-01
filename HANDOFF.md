@@ -37,8 +37,8 @@ Desarme · Eje · Mediciones · END · Diagnóstico · Reparación · Pruebas ·
   `ejemplo-bomba-sitio-1`, `-recep-1…6`, `-des-marcas`, `-des-imp`, `-des-rodla1`, `-des-rodla2`, `-foto-1`, `-foto-2`,
   `-des-end-eje`, `-rep-bal`, `-rep-rotor`, `-rep-fin`, `-rep-man0`, `-rep-man30`, `-monta-calzas`, `-monta-laser`,
   `-monta-guarda` (todos con el prefijo `ejemplo-bomba`).
-- Al cierre de la sesión 20 Juan ya generó **7 de 22** (sitio-1 y recep-1…6; muy realistas) y el ejemplo se regeneró con ellas
-  (JSON 3,5 MB). Los originales (~3 MB c/u) están en `.gitignore`: el JSON ya las lleva reducidas a 1600 px. Para regenerar en
+- Al cierre de la sesión 20 Juan generó **las 22** (Juan: «no son perfectas pero estoy contento») y el ejemplo se regeneró
+  con todas (JSON 7,3 MB; PDF de 9 páginas, 5,8 MB, anexo revisado). Los originales (~3 MB c/u) están en `.gitignore`: el JSON ya las lleva reducidas a 1600 px. Para regenerar en
   la otra PC hay que copiar la carpeta `fotos-bomba/` a mano. Detalle: en `sitio-1` la brida de succión quedó sin tubería
   (se puede rehacer).
 - Verificado en la nube (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; dejada fuera (✖ y
@@ -50,8 +50,7 @@ Desarme · Eje · Mediciones · END · Diagnóstico · Reparación · Pruebas ·
 **Siguiente paso exacto (sesión 21):**
 1. Juan hace `git push`, abre la app (debe decir v1.9.0; si no, Ajustes → Buscar actualización), borra el ejemplo viejo,
    restaura `informe-ejemplo-bomba.json` y revisa Montaje (idealmente con su papá).
-2. Cuando Juan tenga las 15 fotos que faltan en `fotos-bomba/`: correr `python generar-ejemplo-bomba.py` (Pillow) y revisar
-   el PDF con fotos reales (el JSON quedará en ~8 MB).
+2. Juan le pasa a su papá el PDF del ejemplo con fotos reales y recoge sus comentarios (decisiones abiertas de las sesiones 11–20).
 3. Programar **Puesta en marcha** (§3.13, si `alcance.alineacion`): lista previa al arranque (lubricación, sello y plan, cebada
    y venteada, válvulas, guarda, instrumentos, permisos, sentido de giro → precargar del paso Montaje), lecturas de arranque en el
    tiempo (0, 15, 30, 60 min…: P. succión/descarga, caudal, corriente por fase, tensión, rpm, temperaturas de cojinetes bomba y
