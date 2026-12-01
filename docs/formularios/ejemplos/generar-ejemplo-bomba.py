@@ -1,5 +1,6 @@
 # Genera docs/formularios/ejemplos/informe-ejemplo-bomba.json: un informe de ejemplo de «Mantenimiento de bombas»
-# (MB-EJEMPLO-001, bomba OH2 P-2101A con eje doblado, anillo delantero gastado y rodamiento LA dañado; datos inventados
+# (MB-EJEMPLO-001, bomba OH2 P-2101A con eje doblado, anillo delantero gastado, rodamiento LA dañado, desalineada y con
+# tensión en la brida de descarga; datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
@@ -51,6 +52,12 @@ for i, cap in enumerate(['Croquis del eje hecho a mano', 'Eje en bloques en V co
     fid = f'ejemplo-bomba-foto-{i + 1}'
     fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': data}
     fotos_eje.append({'id': fid, 'w': w, 'h': h, 'cap': cap})
+fotos_sitio = []
+for i, cap in enumerate(['Conjunto antes de desmontar']):
+    data, w, h = foto(cap, color=(212, 46, 0))
+    fid = f'ejemplo-bomba-sitio-{i + 1}'
+    fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': data}
+    fotos_sitio.append({'id': fid, 'w': w, 'h': h, 'cap': cap})
 
 data = {
     'DATA_V': 1,
@@ -80,6 +87,17 @@ data = {
         'sello': 'Cartucho', 'plan': '11', 'dbse': '127', 'acople': 'Láminas / disco',
         'rodLA': '7310 BECBM (par)', 'rodLOA': '6310-C3', 'lubricacion': 'Aceite ISO VG 68 · anillo',
         'sintomas': ['Fuga de sello', 'Vibración'], 'ultimaRep': '03-2025 · fuga de sello'
+    },
+    'sitio': {
+        'fecha': '2026-11-10', 'resp': 'Supervisor Ejemplo',
+        'op': {'no': False, 'pSuc': '1,2', 'pDes': '9,6', 'caudal': '', 'iR': '43', 'iS': '44', 'iT': '43', 'tLA': '71', 'tLOA': '58',
+               'obs': ['Fuga de sello', 'Ruido'], 'nota': 'Goteo continuo por el sello; ruido en el lado acople (ejemplo).'},
+        'pc': {'b': ['0,02', '0,01', '0,03', '0,02'], 'm': ['0,02', '0,04', '0,12', '0,03']},
+        'ten': {'suc': '0,03', 'des': '0,08'},
+        'alin': {'metodo': 'Láser', 'vp': '0,21', 'va': '0,6', 'hp': '-0,15', 'ha': '0,9'},
+        'base': 'Buena', 'lechada': 'Hueca / despegada', 'pernos': 'Buenos',
+        'obs': 'Calza de 0,10 mm suelta bajo la pata P3 del motor (ejemplo).',
+        'fotos': fotos_sitio
     },
     'eje': {
         'material': 'AISI 4140', 'longitud': '584', 'apoyo': 'Bloques en V', 'rosca': 'M30×2 izquierda',
@@ -118,7 +136,7 @@ data = {
 }
 
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.3.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.4.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:

@@ -2,6 +2,47 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 15 (01-dic-2026): Formularios SOLVERS v1.4.0 — paso «Sitio y desmontaje» de Bombas
+
+**Trabajo en dos PC (desde la sesión 15):** Juan clonó el repo en una segunda PC (**juankpc**, `C:\dev\solvers-web`) además de
+**Elizabeth**. Rutina: al empezar en cualquier PC `git pull`; al terminar, commit + `git push`; no cambiar de PC sin push.
+En juankpc el `npm ci` desde el shell de Claude quedó a medias (tiempo límite): si Juan quiere compilar allí, `npm ci` en PowerShell.
+El build de esta sesión se verificó en el entorno de Claude (clon de GitHub + cambios).
+
+**Hecho (sesión 15):** paso **Sitio** (4.º) del formulario Mantenimiento de bombas, app **v1.4.0** (`sw.js` y `config.js`).
+- **Fases condicionales genéricas** (`app.js`): una sección con `when(d)` muestra, si no aplica, un aviso con botón que marca la casilla
+  de General (`na: { text, k, label }`); el paso se ve atenuado (`.steps button.na`). Servirá para Montaje, END, Pruebas y Arranque.
+- Sitio (`schema.js` + `sitio.js`), solo si `alcance.desmonta`: fecha y responsable; **con la bomba operando** (P. succión/descarga,
+  caudal, corriente R/S/T, T. cojinetes LA/LOA, observado, nota; casilla «no se pudo operar»); **parada y bloqueada · encontrado**:
+  **pata coja** P1–P4 de bomba y motor, **tensión de tuberías** (succión, descarga) y **alineación encontrada** (método; paralela
+  vertical/horizontal en la unidad principal, angular en mm/m = milésimas/pulg; se compara el valor absoluto); base, lechada y pernos;
+  observaciones; **fotos con leyenda** (`fotos.js`, slot reutilizable; el anexo del PDF junta las fotos de todas las fases con su fase).
+- Criterios (`calc.js`): filas nuevas `pataCoja` (≤ 0,05 mm, API RP 686) y `tension` (≤ 0,05 mm, ANSI/ASA S2.75) en ⚙ por perfil;
+  `CRIT_V = 2`: ajustes guardados con la v1.3.0 (sin esas filas) usan el valor de fábrica hasta que se guarde ⚙. Alineación: tabla
+  **Tolerancias de alineación** en ⚙ (`tolAlin`, DOE tabla 1 «aceptable»: 1200 rpm 0,051 mm / 0,8 mm/m · 1800: 0,038 / 0,5 ·
+  3600: 0,019 / 0,3) y `fuenteAlin`; se usa la fila con las menores rpm ≥ las de la bomba (con menos de 1200 rpm se usa la de 1200;
+  con más de 3600, la de 3600 y se avisa); sin rpm en «Bomba» queda pendiente.
+- Lo fuera de criterio del sitio suma en «Fuera», en la lista y en el aviso del paso solo si el paso aplica (`sitioStats().aplica`).
+- PDF: sección «Inspección en sitio y desmontaje» (datos, lecturas operando, tabla de verificaciones con criterio y fuente,
+  observaciones) tras «Bomba»; numeración de secciones dinámica; fuentes del sitio en «Normas y criterios usados».
+- Ejemplo regenerado (`informe-ejemplo-bomba.json`, 3 fotos): sitio con P3 del motor 0,12, descarga 0,08 y alineación fuera a 1780 rpm.
+- Verificado (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; Sitio con 6 fuera (pata P3 motor,
+  descarga, 4 de alineación), «Fuera» 13 (7 con el paso apagado); corregir una pata actualiza al instante; apagar «desmonta» muestra
+  el aviso y su botón vuelve a encender la casilla de General; informe nuevo con Sitio «no aplica» y aviso de rpm; ⚙ con filas nuevas
+  y tabla de tolerancias; PDF de 3 págs. revisado; axe WCAG A/AA 0 violaciones (Sitio, aviso, ⚙); sin scroll horizontal; sin errores
+  de consola; compatibilidad con criterios guardados por la v1.3.0 probada; `npm run build` limpio (dist/formularios 42 archivos).
+
+**Siguiente paso exacto (sesión 16):**
+1. Juan hace `git push` (desde juankpc), abre la app en el teléfono (Ajustes → Buscar actualización si no se actualiza sola, debe
+   decir v1.4.0), restaura de nuevo `informe-ejemplo-bomba.json` (suma un informe; el anterior se puede borrar) y lo revisa con su papá.
+2. Programar **Recepción** (estado tal como llega: fecha/hora, quién entregó, conjunto recibido, estado, gira libre, juego axial
+   y movimiento radial «tal como llega», aceite y muestra, fotos obligatorias) y **Desarme** (ficha por componente), según la
+   maqueta (pantallas 8 y 9) y la propuesta §3.3–3.4. Luego: END, Diagnóstico, Reparación/repuestos/balanceo, Pruebas, Montaje y
+   alineación (reutilizar pata coja/tensión/alineación de `sitio.js` como «dejado»), Puesta en marcha e Historial por TAG.
+3. Decisiones de esta sesión sin el papá (cambiables en ⚙ o en `calc.js`): tolerancia de alineación «aceptable» (no «excelente»);
+   pata coja con 4 patas por máquina; corriente por fase R/S/T; el signo de la alineación solo indica el sentido.
+4. Siguen abiertas las decisiones de la sesión 14 (punto 3) y los pendientes de la sesión 11 (punto 4).
+
 ## Sesión 14 (30-nov-2026): Formularios SOLVERS v1.3.0 — Mantenimiento de bombas (1.ª parte) y actualización forzada
 
 **Hecho (sesión 14):** formulario **Mantenimiento de bombas** en `public/formularios/js/forms/bomba/` (registrado en
@@ -423,3 +464,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-30 | 12 | Maqueta HTML de Mantenimiento de bombas (`docs/formularios/maqueta-mantenimiento-bombas.html`): 26 pantallas + 4 páginas de PDF, dibujo del eje a escala, tablas anterior/encontrado/dejado, historial por TAG, perfiles normativos; 9 preguntas para el papá de Juan. Siguiente: sus respuestas y programar el formulario. |
 | 2026-11-30 | 13 | «Restaurar respaldo» suma; informe de ejemplo de Acueducto para importar. |
 | 2026-11-30 | 14 | Formularios v1.3.0: Mantenimiento de bombas (General, Equipo, Bomba, Eje con dibujo a escala, Mediciones encontrado/dejado con criterios por perfil, Cierre y PDF), ejemplo importable, actualización forzada de la app. |
+| 2026-12-01 | 15 | Segunda PC (juankpc) con el repo clonado. Formularios v1.4.0: paso Sitio y desmontaje de Bombas (lecturas operando, pata coja, tensión de tuberías, alineación encontrada con tolerancias por rpm, base, fotos con leyenda), fases condicionales genéricas, PDF y ejemplo actualizados. |

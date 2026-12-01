@@ -13,7 +13,7 @@ import { newRecord, restoreBackup, personaSheet, instrumentoSheet, initials } fr
 import { renderItems, datalists, bindFields } from './engine.js';
 import { delFotosDeInforme, allFotos, blobToDataURL, releaseThumbs } from './photos.js';
 import { icon, toast, confirmBox } from './ui.js';
-import { esc, debounce, fechaHoraVE, todayISO, download } from './util.js';
+import { esc, debounce, fechaHoraVE, todayISO, download, setPath } from './util.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -185,6 +185,12 @@ function screenList(form) {
 
 /* ---------------------------- Editor por secciones ---------------------------- */
 
+/** Aviso de una fase condicional (sec.when) que no aplica: sec.na = { text, k (casilla de General), label }. */
+function naBox(sec) {
+  const na = sec.na || {};
+  return `<div class="card sec-na" hidden><p>${esc(na.text || 'Esta fase no aplica a este informe.')}</p>${na.k ? `<button type="button" class="btn secondary" data-naon="${esc(na.k)}">${esc(na.label || 'Aplicar esta fase')}</button>` : ''}</div>`;
+}
+
 function screenEditor(form, rec) {
   const d = rec.data;
   const secs = form.sections;
@@ -204,7 +210,7 @@ function screenEditor(form, rec) {
     </nav>
     <main class="editor" id="ed">
       ${datalists(form)}
-      ${secs.map((s, i) => `<section class="sec" data-sec="${i}" id="sec-${s.id}" hidden><h2>${esc(s.heading || s.title)}</h2><div class="grid">${renderItems(s.items, d)}</div></section>`).join('')}
+      ${secs.map((s, i) => `<section class="sec" data-sec="${i}" id="sec-${s.id}" hidden><h2>${esc(s.heading || s.title)}</h2>${s.when ? naBox(s) : ''}<div class="grid sec-body">${renderItems(s.items, d)}</div></section>`).join('')}
     </main>
     <footer class="dock">
       <div class="strip" id="strip"></div>
@@ -253,6 +259,14 @@ function screenEditor(form, rec) {
       const v = out.autos && out.autos[el.dataset.auto];
       el.innerHTML = v === undefined || v === '' ? '–' : v;
     });
+    secs.forEach((sec, i) => {
+      if (!sec.when) return;
+      const on = !!sec.when(d);
+      const el = ed.querySelector(`[data-sec="${i}"]`);
+      el.querySelector('.sec-na').hidden = on;
+      el.querySelector('.sec-body').hidden = !on;
+      stepsEl.querySelector(`[data-step="${i}"]`).classList.toggle('na', !on);
+    });
     stepsEl.querySelectorAll('[data-step]').forEach((b) => {
       const id = secs[+b.dataset.step].id;
       b.classList.toggle('has-warn', !!(out.warnSecs && out.warnSecs.has(id)));
@@ -292,6 +306,17 @@ function screenEditor(form, rec) {
     const i = fields.indexOf(e.target);
     if (i >= 0 && fields[i + 1]) fields[i + 1].focus();
     else e.target.blur();
+  });
+
+  // Fases que no aplican: el botón las enciende (marca la casilla de General)
+  ed.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-naon]');
+    if (!b) return;
+    const k = b.dataset.naon;
+    setPath(d, k, true);
+    const chk = ed.querySelector(`input[data-check][data-k="${CSS.escape(k)}"]`);
+    if (chk) chk.checked = true;
+    changed(k);
   });
 
   // Slots del formulario

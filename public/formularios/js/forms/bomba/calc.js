@@ -123,15 +123,21 @@ const CRIT_API = {
   rectLinea: { max: '0,04', fuente: 'API 610 (VS: 0,04 mm por m) · verificar' },
   motorJuego: { max: '0,125', fuente: 'API 610 (accionador vertical)' },
   motorTir: { max: '0,025', fuente: 'API 610 (accionador vertical)' },
-  aislamiento: { min: '5', fuente: 'IEEE 43' }
+  aislamiento: { min: '5', fuente: 'IEEE 43' },
+  pataCoja: { max: '0,05', fuente: 'API RP 686' },
+  tension: { max: '0,05', fuente: 'ANSI/ASA S2.75' }
 };
 const copia = (o) => JSON.parse(JSON.stringify(o));
+// Versión de la tabla de criterios: los ajustes guardados con una versión anterior no tienen las filas nuevas
+// (CRIT_DESDE) y para esas usan el valor de fábrica hasta que se guarde ⚙ de nuevo.
+export const CRIT_V = 2;
+const CRIT_DESDE = { pataCoja: 2, tension: 2 };
 export const CRITERIOS_FABRICA = {
-  api: copia(CRIT_API),
-  ind: copia(CRIT_API),
-  agua: copia(CRIT_API),
-  jet: { ...copia(CRIT_API), tirAcople: { max: '0,025', fuente: 'UFGS 33 52 43.23 (combustible de aviación)' } },
-  oem: {}
+  api: { ...copia(CRIT_API), _v: CRIT_V },
+  ind: { ...copia(CRIT_API), _v: CRIT_V },
+  agua: { ...copia(CRIT_API), _v: CRIT_V },
+  jet: { ...copia(CRIT_API), tirAcople: { max: '0,025', fuente: 'UFGS 33 52 43.23 (combustible de aviación)' }, _v: CRIT_V },
+  oem: { _v: CRIT_V }
 };
 /** Filas del editor de criterios (⚙). t: tipo de valor. */
 export const CRIT_FILAS = [
@@ -147,7 +153,9 @@ export const CRIT_FILAS = [
   { key: 'rectLinea', l: 'Eje de línea (vertical)', t: 'max' },
   { key: 'motorJuego', l: 'Juego axial del motor vertical', t: 'max' },
   { key: 'motorTir', l: 'Descentramiento del motor vertical', t: 'max' },
-  { key: 'aislamiento', l: 'Aislamiento del motor sumergible', t: 'min', unit: 'MΩ' }
+  { key: 'aislamiento', l: 'Aislamiento del motor sumergible', t: 'min', unit: 'MΩ' },
+  { key: 'pataCoja', l: 'Pata coja (por pata)', t: 'max' },
+  { key: 'tension', l: 'Tensión de tuberías (movimiento del eje al soltar o apretar bridas)', t: 'max' }
 ];
 // Mediciones que usan el criterio de otra fila (trasero = delantero, LOA = LA)
 const ALIAS = { anilloTras: 'anilloDel', asLOA: 'asLA', alLOA: 'alLA' };
@@ -159,7 +167,9 @@ export function critPerfil(key, d, s) {
   const B = s.forms.bomba || {};
   const perfil = perfilInforme(d, s);
   const tabla = (B.criterios && B.criterios[perfil]) || CRITERIOS_FABRICA[perfil] || {};
-  return tabla[ALIAS[key] || key] || null;
+  const k = ALIAS[key] || key;
+  if (!(k in tabla) && (tabla._v || 1) < (CRIT_DESDE[k] || 1)) return (CRITERIOS_FABRICA[perfil] || {})[k] || null;
+  return tabla[k] || null;
 }
 
 /** Holgura mínima de anillos (mm) según el Ø del elemento giratorio y la tabla de ⚙. */
@@ -326,6 +336,64 @@ export function medStats(d, s) {
     nDej: rows.filter((r) => r.dej.v !== null).length,
     out: rows.filter((r) => r.rEnc === false).length,
     outDej: rows.filter((r) => r.rDej === false).length
+  };
+}
+
+/* ---------------------------- Sitio y desmontaje (propuesta §3.2) ---------------------------- */
+// d.sitio = { fecha, resp, op: { no, pSuc, pDes, caudal, iR, iS, iT, tLA, tLOA, obs[], nota },
+//             pc: { b: [P1..P4], m: [P1..P4] } (mm), ten: { suc, des } (mm),
+//             alin: { metodo, vp, va, hp, ha } (paralela en mm, angular en mm/m = milésimas por pulgada),
+//             base, lechada, pernos, obs, fotos[] }
+// Las mismas verificaciones se repiten «dejado» en Montaje y alineación (fase pendiente).
+
+export const OBS_OPERANDO = ['Fuga de sello', 'Fuga de aceite', 'Ruido', 'Cavitación', 'Vibración perceptible', 'Calentamiento', 'Plan de sello con falla'];
+export const METODOS_ALIN = ['Láser', 'Comparadores (inverso)', 'Borde y cara'];
+export const PATAS = ['P1', 'P2', 'P3', 'P4'];
+export const ALIN_FILAS = [
+  { k: 'vp', l: 'Vertical · paralela', tipo: 'par' }, { k: 'va', l: 'Vertical · angular', tipo: 'ang' },
+  { k: 'hp', l: 'Horizontal · paralela', tipo: 'par' }, { k: 'ha', l: 'Horizontal · angular', tipo: 'ang' }
+];
+// Tolerancias «aceptables» de alineación según rpm (DOE, «Importance of motor shaft alignment», tabla 1). Editables en ⚙.
+export const TOL_ALIN = [{ rpm: '1200', par: '0,051', ang: '0,8' }, { rpm: '1800', par: '0,038', ang: '0,5' }, { rpm: '3600', par: '0,019', ang: '0,3' }];
+export const FUENTE_ALIN = 'DOE «Importance of motor shaft alignment», tabla 1 (aceptable)';
+
+/** Tolerancia de alineación para las rpm: la fila con las menores rpm que igualen o superen las del equipo. */
+export function tolAlin(rpm, s) {
+  const B = s.forms.bomba || {};
+  const t = (Array.isArray(B.tolAlin) && B.tolAlin.length ? B.tolAlin : TOL_ALIN)
+    .map((r) => ({ rpm: num(r.rpm), par: num(r.par), ang: num(r.ang) })).filter((r) => r.rpm !== null).sort((a, b) => a.rpm - b.rpm);
+  const fuente = String(B.fuenteAlin ?? FUENTE_ALIN).trim() || FUENTE_ALIN;
+  if (!t.length) return null;
+  if (rpm === null || rpm === undefined) return { pend: 'Faltan las rpm en «Bomba»', fuente };
+  const r = t.find((x) => rpm <= x.rpm + 1e-9) || t[t.length - 1];
+  return { rpm, fila: r.rpm, par: r.par, ang: r.ang, mayor: rpm > t[t.length - 1].rpm, fuente };
+}
+
+/** Evaluación del paso «Sitio»: pata coja por pata, tensión de tuberías y alineación encontrada. */
+export function sitioStats(d, s) {
+  const S = d.sitio || {};
+  const cPC = critBase('pataCoja', d, s);
+  const cTen = critBase('tension', d, s);
+  const ev = (v, c) => ({ v, r: cumple(v === null ? null : Math.abs(v), c) });
+  const pc = {};
+  ['b', 'm'].forEach((g) => { pc[g] = PATAS.map((_, i) => ev(num(((S.pc || {})[g] || [])[i]), cPC)); });
+  const ten = { suc: ev(num((S.ten || {}).suc), cTen), des: ev(num((S.ten || {}).des), cTen) };
+  const A = S.alin || {};
+  const tol = tolAlin(num((d.bomba || {}).rpm), s);
+  const alin = {};
+  ALIN_FILAS.forEach((f) => {
+    const v = num(A[f.k]);
+    const lim = tol && !tol.pend ? tol[f.tipo] : null;
+    alin[f.k] = { v, r: lim !== null && lim !== undefined ? cumple(v === null ? null : Math.abs(v), { max: lim }) : null };
+  });
+  const todos = [...pc.b, ...pc.m, ten.suc, ten.des, ...Object.values(alin)];
+  const grupo = (arr) => (arr.some((x) => x.r === false) ? false : arr.some((x) => x.r === true) ? true : null);
+  return {
+    pc, ten, alin, cPC, cTen, tol,
+    rPC: grupo([...pc.b, ...pc.m]), rTen: grupo([ten.suc, ten.des]), rAlin: grupo(Object.values(alin)),
+    n: todos.filter((x) => x.v !== null).length,
+    out: todos.filter((x) => x.r === false).length,
+    aplica: !!(d.alcance && d.alcance.desmonta)
   };
 }
 

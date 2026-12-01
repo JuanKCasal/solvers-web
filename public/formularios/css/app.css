@@ -490,3 +490,27 @@ details.fab .grid { margin-top: 8px; }
 .mcard .pill.lv0, .mrow .mv.lv0 b, .mres-v.lv0 { color: #1e6e2d; }
 .mrow .mv.lv2 b, .mres-v.lv2 { color: #b03224; }
 .kpi.lv0 { background: #1f7a35; }
+
+/* ---------- Bombas · Sitio y desmontaje (v1.4.0) ---------- */
+.steps button.na { opacity: .55; }
+.steps button.na.on { opacity: 1; }
+.sec-na p { margin: 0; color: var(--oscuro); }
+.feet { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 6px; }
+.foot-g .lbl { margin-bottom: 4px; }
+.foot4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ft { display: flex; flex-direction: column; gap: 2px; font-size: .74rem; font-weight: 700; color: var(--suave); text-align: center; }
+.ft input { min-height: 44px; padding: 6px 4px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.ft.x input { border-color: var(--lv2); background: var(--lv2-bg); color: #a12a1e; font-weight: 800; }
+.ft.x span { color: #a12a1e; }
+.card.alin { gap: 0; padding: 4px 12px; }
+.alr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, auto) 34px; gap: 4px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eef0f3; }
+.alr:last-of-type { border-bottom: 0; }
+.alr-l { grid-column: 1 / -1; font-size: .85rem; font-weight: 600; color: var(--oscuro); }
+.alr .inp-unit input { padding-right: 84px; font-variant-numeric: tabular-nums; }
+.alr-t { font-size: .8rem; color: var(--suave); text-align: right; font-variant-numeric: tabular-nums; }
+.alr-r { text-align: center; }
+.alr.x .alr-l { color: #a12a1e; }
+.alr.x input { border-color: var(--lv2); background: var(--lv2-bg); }
+.card.alin .help { padding: 4px 0 8px; }
+.phs.cap { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); margin-bottom: 8px; }
+.phs.cap .fcap { width: 100%; margin-top: 4px; min-height: 38px; padding: 6px 8px; font-size: 14px; }

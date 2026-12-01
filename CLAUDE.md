@@ -91,6 +91,7 @@ App de formularios de campo en **https://solversindustriales.com/formularios/** 
 jsPDF en `vendor/`; PWA con `sw.js` de alcance `/formularios/`; datos solo en el teléfono: localStorage `fs:*` y fotos en IndexedDB).
 Especificación en `docs/formularios/`. Formularios: Inspección Acueducto (`js/forms/acueducto/`) y Mantenimiento de bombas
 (`js/forms/bomba/`, en construcción por fases). Comunes: `js/equipo.js` (paso Equipo), `js/pdfkit.js` (encabezado, tablas y pie del PDF).
+Fases condicionales: la sección declara `when(d)` y `na: { text, k, label }` (aviso «no aplica» con botón que marca la casilla `k` de General).
 
 - Astro la copia tal cual; no usa `href()`/`route()` ni `src/i18n` (es una app aparte, solo en español) y no entra al sitemap
   (`robots.txt` → `Disallow: /formularios/`, `noindex`).
@@ -162,6 +163,8 @@ npm run preview
 
 - Las sesiones con Claude trabajan sobre `C:\dev\solvers-web` a través del puente de escritorio (shell Linux con la carpeta montada);
   git se ejecuta desde ahí con identidad local `Juan Casal <casaljuanc@gmail.com>`.
+- **Dos PC** con copia del repo en `C:\dev\solvers-web`: **Elizabeth** y **juankpc** (desde el 01-12-2026). Al empezar: `git pull`;
+  al terminar: commit + `git push`. No cambiar de PC con commits sin subir. La tarea de Claude se enlaza a una PC a la vez.
 - Si Git para Windows reclama "dubious ownership": `git config --global --add safe.directory C:/dev/solvers-web`.
 - Claude no puede hacer `git push` (no tiene credenciales): hace commit local y Juan ejecuta `git push` en PowerShell.
   **Siempre** darle a Juan los comandos exactos de PowerShell al final (pedido de Juan, 30-11-2026):

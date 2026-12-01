@@ -1,8 +1,10 @@
 // Formulario «Mantenimiento de bombas»: un informe = una bomba (TAG) = una orden de trabajo, de la recepción a la
 // puesta en marcha. Ver docs/formularios/mantenimiento-bombas-propuesta.md y maqueta-mantenimiento-bombas.html.
 // v1.3.0 (sesión 14): General, Equipo, Bomba, Levantamiento del eje, Mediciones (encontrado/dejado) y Cierre con PDF.
-// Pendiente: Sitio y desmontaje, Recepción, Desarme, END, Diagnóstico, Reparación/balanceo, Pruebas, Montaje,
-// Puesta en marcha e Historial por TAG (ver HANDOFF.md).
+// v1.4.0 (sesión 15): Sitio y desmontaje (si Solvers desmonta: lecturas operando, pata coja, tensión de tuberías,
+// alineación encontrada, base y fotos). Las fases condicionales usan sec.when / sec.na (app.js).
+// Pendiente: Recepción, Desarme, END, Diagnóstico, Reparación/balanceo, Pruebas, Montaje, Puesta en marcha
+// e Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
@@ -12,11 +14,13 @@ import { esc, num, todayISO, fechaVE, safeName, shareOrDownload, download } from
 import { icon } from '../../ui.js';
 import {
   DATA_V, TIPOS, PERFILES, perfilDe, perfilInforme, SINTOMAS, TRABAJOS, CAUSAS, ESTADO_FINAL, ROLES_BOMBA, TIPOS_INSTR_BOMBA,
-  ejeStats, medStats
+  ejeStats, medStats, sitioStats, OBS_OPERANDO
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
 import { slotEje } from './eje.js';
 import { slotMediciones } from './mediciones.js';
+import { slotSitio } from './sitio.js';
+import { slotFotos } from './fotos.js';
 import { generarPdfInforme } from './pdf.js';
 
 const sections = [
@@ -37,7 +41,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. Las de sitio, recepción, desarme, END, reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; recepción, desarme, END, reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -85,6 +89,36 @@ const sections = [
       { type: 'heading', label: 'Síntoma e historial' },
       { type: 'multi', k: 'bomba.sintomas', label: 'Síntoma reportado', options: SINTOMAS, sm: true },
       { type: 'text', k: 'bomba.ultimaRep', label: 'Última reparación (fecha y motivo)', opt: true }
+    ]
+  },
+  {
+    id: 'sitio', title: 'Sitio', heading: 'Sitio y desmontaje',
+    when: (d) => !!(d.alcance && d.alcance.desmonta),
+    na: { text: 'Este paso aplica solo si Solvers desmonta la bomba en sitio (se marca en «General», Alcance).', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
+    items: [
+      { type: 'date', k: 'sitio.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'sitio.resp', label: 'Responsable', half: true },
+      { type: 'heading', label: 'Con la bomba operando', help: 'Antes de parar, si se puede operar.' },
+      { type: 'check', k: 'sitio.op.no', label: 'No se pudo operar antes de parar' },
+      { type: 'number', k: 'sitio.op.pSuc', label: 'P. succión', unit: 'bar', third: true },
+      { type: 'number', k: 'sitio.op.pDes', label: 'P. descarga', unit: 'bar', third: true },
+      { type: 'number', k: 'sitio.op.caudal', label: 'Caudal', unit: 'm³/h', third: true, opt: true },
+      { type: 'number', k: 'sitio.op.iR', label: 'Corriente R', unit: 'A', third: true },
+      { type: 'number', k: 'sitio.op.iS', label: 'Corriente S', unit: 'A', third: true },
+      { type: 'number', k: 'sitio.op.iT', label: 'Corriente T', unit: 'A', third: true },
+      { type: 'number', k: 'sitio.op.tLA', label: 'T. cojinete LA', unit: '°C', half: true },
+      { type: 'number', k: 'sitio.op.tLOA', label: 'T. cojinete LOA', unit: '°C', half: true },
+      { type: 'multi', k: 'sitio.op.obs', label: 'Observado', options: OBS_OPERANDO, sm: true },
+      { type: 'textarea', k: 'sitio.op.nota', label: 'Nota de operación', rows: 2, opt: true, placeholder: 'Estado del sistema de sello y lubricación, ruido, fugas…' },
+      { type: 'heading', label: 'Parada y bloqueada · encontrado' },
+      { type: 'slot', id: 'sitio' },
+      { type: 'heading', label: 'Base y anclaje' },
+      { type: 'chips', k: 'sitio.base', label: 'Base', options: ['Buena', 'Fisurada', 'Corroída', 'Desnivelada'], otro: true, sm: true },
+      { type: 'chips', k: 'sitio.lechada', label: 'Lechada (grout)', options: ['Buena', 'Hueca / despegada', 'Fisurada', 'Sin lechada'], otro: true, sm: true },
+      { type: 'chips', k: 'sitio.pernos', label: 'Pernos de anclaje', options: ['Buenos', 'Flojos', 'Corroídos', 'Faltan'], otro: true, sm: true },
+      { type: 'textarea', k: 'sitio.obs', label: 'Observaciones del desmontaje', rows: 2, opt: true, placeholder: 'Calzas encontradas, estado del acople, dificultades…' },
+      { type: 'heading', label: 'Fotos antes de desmontar' },
+      { type: 'slot', id: 'sitioFotos' }
     ]
   },
   {
@@ -137,6 +171,7 @@ const form = {
       alcance: { desmonta: false, monta: false, alineacion: B.alineacion !== false, end: false, pruebas: false },
       participantes: [], instrumentos: [],
       bomba: { tipo: 'ch', sintomas: [], acc: {} },
+      sitio: { op: { obs: [] }, pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: {}, fotos: [] },
       eje: { est: [], fotos: [] },
       med: {},
       causas: [], causaObs: '', recomendaciones: '', estadoFinal: '', obs: ''
@@ -150,6 +185,7 @@ const form = {
     if (!d.bomba || typeof d.bomba !== 'object') { d.bomba = { tipo: 'ch', sintomas: [], acc: {} }; ch = true; }
     if (!d.eje || typeof d.eje !== 'object') { d.eje = { est: [], fotos: [] }; ch = true; }
     if (!d.med || typeof d.med !== 'object') { d.med = {}; ch = true; }
+    if (!d.sitio || typeof d.sitio !== 'object') { d.sitio = { op: { obs: [] }, pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: {}, fotos: [] }; ch = true; }
     return ch;
   },
 
@@ -162,7 +198,8 @@ const form = {
   recordMeta(d, s) {
     const e = ejeStats(d, s);
     const m = medStats(d, s);
-    const fuera = e.out + m.out;
+    const si = sitioStats(d, s);
+    const fuera = e.out + m.out + (si.aplica ? si.out : 0);
     const partes = [`Perfil ${corto(perfilInforme(d, s))}`, e.n && `${e.n} estaciones`, m.n && `${m.n} mediciones`].filter(Boolean).join(' · ');
     return `${esc(partes)}${fuera ? ` <span class="pill lv2">${fuera} fuera de criterio</span>` : ''}`;
   },
@@ -183,21 +220,25 @@ const form = {
   compute(d, s) {
     const e = ejeStats(d, s);
     const m = medStats(d, s);
+    const si = sitioStats(d, s);
     const p = perfilDe(perfilInforme(d, s));
+    const fuera = e.out + m.out + (si.aplica ? si.out : 0);
     const strip = [
       { l: 'Perfil', v: corto(p.v) },
       { l: 'Eje', v: e.n ? `${e.n} est.` : '–', cls: e.out ? 'lv2' : '' },
       { l: 'Medic.', v: m.n || '–' },
-      { l: 'Fuera', v: e.out + m.out, cls: e.out + m.out ? 'lv2' : e.n || m.n ? 'lv0' : '' }
+      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || (si.aplica && si.n) ? 'lv0' : '' }
     ];
     const autos = { perfilNormas: `${esc(p.normas)}. Precarga los criterios; el manual del fabricante siempre manda.` };
     const warnSecs = new Set();
     if (e.out) warnSecs.add('eje');
+    if (si.aplica && si.out) warnSecs.add('sitio');
     if (m.out || m.outDej) warnSecs.add('mediciones');
     const doneSecs = new Set();
     if (d.numero && d.cliente && d.tag) doneSecs.add('general');
     if ((d.participantes || []).length) doneSecs.add('equipo');
     if (d.bomba && d.bomba.tipo && (d.bomba.servicio || d.bomba.fabricante)) doneSecs.add('bomba');
+    if (si.aplica && si.n) doneSecs.add('sitio');
     if (e.n) doneSecs.add('eje');
     if (m.n) doneSecs.add('mediciones');
     if (d.estadoFinal) doneSecs.add('cierre');
@@ -211,6 +252,11 @@ const form = {
         calMeses: () => num((getSettings().forms.bomba || {}).calMeses) || 0,
         ayudaPer: 'Supervisor, mecánicos, ayudantes, inspector END…',
         ayudaIns: 'Micrómetros, comparador, alineador láser, termómetro, torquímetro… con serie y fecha de calibración.'
+      });
+      case 'sitio': return slotSitio(el, ctx);
+      case 'sitioFotos': return slotFotos(el, ctx, {
+        lista: () => { const S = ctx.d.sitio || (ctx.d.sitio = {}); if (!Array.isArray(S.fotos)) S.fotos = []; return S.fotos; },
+        cap: 'Antes de desmontar', boton: 'Foto del conjunto', ayuda: 'Conjunto, acople, bridas, base y placa. Escribe la leyenda bajo cada foto.'
       });
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);

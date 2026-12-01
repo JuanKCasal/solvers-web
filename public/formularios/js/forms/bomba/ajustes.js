@@ -4,7 +4,7 @@
 // Valores de la propuesta §5: los marcados «verificar» esperan la confirmación del papá de Juan.
 import { esc, num } from '../../util.js';
 import { unidadCaptura, ETIQUETA, editarLen, leerLen } from '../../unidades.js';
-import { PERFILES, CRITERIOS_FABRICA, CRIT_FILAS } from './calc.js';
+import { PERFILES, CRITERIOS_FABRICA, CRIT_FILAS, CRIT_V, TOL_ALIN, FUENTE_ALIN } from './calc.js';
 
 // Holguras diametrales mínimas de anillos de desgaste según el Ø del elemento giratorio (API 610; manual Goulds 3620).
 const HOLGURAS = [
@@ -20,7 +20,9 @@ const defaults = {
   alineacion: true,
   calMeses: '12',
   criterios: JSON.parse(JSON.stringify(CRITERIOS_FABRICA)),
-  holguras: HOLGURAS
+  holguras: HOLGURAS,
+  tolAlin: JSON.parse(JSON.stringify(TOL_ALIN)),
+  fuenteAlin: FUENTE_ALIN
 };
 
 /* ---------------------------- Editor de criterios (custom) ---------------------------- */
@@ -85,6 +87,7 @@ const criteriosField = {
         const vacio = t === 'tabla' ? false : !(num(c[t]) !== null || (t === 'ajuste' && c.ajuste));
         if (!vacio) o[k] = c;
       });
+      o._v = CRIT_V;
       out[pf] = o;
     });
     vals.criterios = out;
@@ -115,6 +118,17 @@ export const settingsBomba = {
           key: 'holguras', type: 'table', addLabel: 'Agregar fila',
           columns: [{ key: 'desde', label: 'Ø desde (mm)', type: 'number', placeholder: '125' }, { key: 'holgura', label: 'Holgura mín. (mm)', type: 'number', placeholder: '0,43' }]
         }
+      ]
+    },
+    {
+      title: 'Tolerancias de alineación',
+      help: 'Desalineación máxima aceptable según las rpm del equipo: se usa la fila con las menores rpm que igualen o superen las de la bomba. Paralela en mm; angular en mm por metro (igual a milésimas por pulgada). Si el fabricante del acople da otros valores, cárgalos aquí.',
+      fields: [
+        {
+          key: 'tolAlin', type: 'table', addLabel: 'Agregar fila',
+          columns: [{ key: 'rpm', label: 'Hasta rpm', type: 'number', placeholder: '1800' }, { key: 'par', label: 'Paralela (mm)', type: 'number', placeholder: '0,038' }, { key: 'ang', label: 'Angular (mm/m)', type: 'number', placeholder: '0,5' }]
+        },
+        { key: 'fuenteAlin', label: 'Fuente de las tolerancias', type: 'text' }
       ]
     },
     {

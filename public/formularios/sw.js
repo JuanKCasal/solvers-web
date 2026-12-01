@@ -2,7 +2,7 @@
    IMPORTANTE: al publicar cambios, sube VERSION (y APP_VERSION en js/config.js); archivos nuevos → ASSETS.
    Actualización: la app pide reg.update() al abrir, al volver a primer plano y cada 30 min; si sw.js cambió,
    el nuevo se instala, toma el control (skipWaiting + clients.claim) y la app recarga sola (app.js). */
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.4.0';
 const CACHE = 'formularios-solvers-' + VERSION;
 
 const ASSETS = [
@@ -37,6 +37,8 @@ const ASSETS = [
   'js/forms/bomba/eje.js',
   'js/forms/bomba/mediciones.js',
   'js/forms/bomba/pdf.js',
+  'js/forms/bomba/sitio.js',
+  'js/forms/bomba/fotos.js',
   'vendor/jspdf.umd.min.js',
   'img/logo-solvers-blanco.svg',
   'img/logo-solvers.png',
