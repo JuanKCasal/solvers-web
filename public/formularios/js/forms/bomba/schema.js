@@ -14,7 +14,10 @@
 // v1.9.0 (sesión 20): Montaje y alineación (si alcance.monta o alcance.alineacion): base, lechada y nivel (si monta), pata
 // coja y tensión de tuberías «dejado», alineación encontrada / objetivo / dejada con la tolerancia por rpm, torques,
 // acople, sentido de giro del motor desacoplado, guarda y verificaciones de Jet A-1.
-// Pendiente: Puesta en marcha e Historial por TAG (ver HANDOFF.md).
+// v1.10.0 (sesión 21): Puesta en marcha (si alcance.alineacion): lista previa al arranque (guarda y giro del paso Montaje),
+// lecturas en el tiempo (proceso, corriente por fase y tensión, temperaturas de cojinetes, sello y ruido) con criterios,
+// vibración como reporte de terceros, resultado y representante del cliente.
+// Pendiente: Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
@@ -28,7 +31,7 @@ import {
   OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE,
   GRADOS_BAL, PIEZAS_BAL, PLANOS_BAL, METODOS_ROD, UNID_TORQUE, LUBRICANTE, VG, GIRO_FINAL, PRESERVACION, FUENTE_BAL,
   UNID_PRES, FLUIDOS_HID, RES_HID, TIPOS_GIRO, FUGA_SELLO, OBS_GIRO, RES_GIRO, HID_FACTOR, HID_MIN, FUENTE_HID,
-  BASE_MONTA, LECHADA_MONTA, VACIOS, ACOPLE_MONTA, GIRO_MOTOR, NIV_MAX, FUENTE_NIV
+  BASE_MONTA, LECHADA_MONTA, VACIOS, ACOPLE_MONTA, GIRO_MOTOR, NIV_MAX, FUENTE_NIV, arrStats, arrBase, RES_ARR, esElectrico
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
 import { slotEje } from './eje.js';
@@ -41,6 +44,7 @@ import { slotDiag } from './diag.js';
 import { slotRep, slotRptos, slotTorq, slotRepDej, repBase } from './rep.js';
 import { slotHidLect, slotTemps, prueBase } from './pruebas.js';
 import { slotMontaVerif, slotMontaAlin } from './montaje.js';
+import { slotArrPre, slotArrLect } from './arranque.js';
 import { fmtLen } from '../../unidades.js';
 import { generarPdfInforme } from './pdf.js';
 
@@ -77,7 +81,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; «Ensayos no destructivos», el paso END; «Pruebas en taller», el paso Pruebas; «Solvers monta» o «Alineación y arranque», el paso Montaje. Recepción, desarme, diagnóstico y reparación van siempre. La puesta en marcha se programa en la próxima versión.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; «Ensayos no destructivos», el paso END; «Pruebas en taller», el paso Pruebas; «Solvers monta» o «Alineación y arranque», el paso Montaje; «Alineación y arranque», además, la Puesta en marcha. Recepción, desarme, diagnóstico y reparación van siempre.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -409,6 +413,35 @@ const sections = [
     ]
   },
   {
+    id: 'arranque', title: 'Arranque', heading: 'Puesta en marcha',
+    when: (d) => !!(d.alcance && d.alcance.alineacion),
+    na: { text: 'Este paso aplica si Solvers hace la alineación y el arranque de garantía (se marca en «General», Alcance).', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
+    items: [
+      { type: 'date', k: 'arr.fecha', label: 'Fecha', half: true },
+      { type: 'time', k: 'arr.hora', label: 'Hora de arranque', half: true, now: true },
+      { type: 'text', k: 'arr.resp', label: 'Responsable', half: true },
+      { type: 'number', k: 'arr.amb', label: 'Temperatura ambiente', unit: '°C', half: true, help: 'Con ella se evalúa la elevación de temperatura de los cojinetes.' },
+      { type: 'heading', label: 'Lista previa al arranque', help: 'Todo marcado antes de arrancar. Guarda y sentido de giro salen del paso «Montaje»; se pueden desmarcar.' },
+      { type: 'slot', id: 'arrPre' },
+      { type: 'heading', label: 'Lecturas de arranque' },
+      { type: 'auto', id: 'arrPlaca', label: 'Datos de placa (paso «Bomba»)' },
+      { type: 'seg', k: 'arr.presU', label: 'Unidad de presión', options: UNID_PRES, help: 'Solo cambia la etiqueta: escribe las presiones en la unidad elegida.' },
+      { type: 'slot', id: 'arrLect' },
+      { type: 'heading', label: 'Vibración', help: 'Solvers no mide vibración. Si el cliente o un tercero la mide, anexa su reporte.' },
+      { type: 'check', k: 'arr.vib.si', label: 'El cliente o un tercero midió la vibración' },
+      ...si((d) => !!((d.arr || {}).vib || {}).si, [
+        { type: 'text', k: 'arr.vib.quien', label: 'Quién la midió y qué resultó', placeholder: 'Predictivo del cliente; resultado según su reporte…' },
+        { type: 'slot', id: 'arrVibFotos' }
+      ]),
+      { type: 'heading', label: 'Resultado' },
+      { type: 'seg', k: 'arr.res', label: 'Operación', options: RES_ARR },
+      { type: 'text', k: 'arr.repCli', label: 'Representante del cliente', placeholder: 'Nombre y cargo' },
+      { type: 'textarea', k: 'arr.obs', label: 'Observaciones', rows: 2, opt: true, placeholder: 'Ajustes hechos al arrancar, punto de operación, pendientes del cliente…' },
+      { type: 'heading', label: 'Fotos del arranque' },
+      { type: 'slot', id: 'arrFotos' }
+    ]
+  },
+  {
     id: 'cierre', title: 'Cierre',
     items: [
       { type: 'multi', k: 'causas', label: 'Causa probable de la falla', options: CAUSAS, sm: true },
@@ -470,6 +503,17 @@ function montaAutos(d, s, mo, si) {
   };
 }
 
+/** Texto automático del paso «Puesta en marcha»: datos de placa con los que se evalúan las lecturas. */
+function arrPlaca(d, ar) {
+  const B = d.bomba || {};
+  const ac = B.acc || {};
+  const rpm = num(B.rpm);
+  if (!esElectrico(d)) return `<span class="auto-txt">${esc(ac.tipo)}${rpm !== null ? ` · ${esc(fmt(rpm, 0))} rpm` : ''}<small>Sin lecturas eléctricas: el accionador no es un motor eléctrico.</small></span>`;
+  const falta = [ar.iPlaca === null && 'corriente', ar.vPlaca === null && 'tensión'].filter(Boolean);
+  const partes = [ar.iPlaca !== null && `${fmt(ar.iPlaca, 1)} A`, ar.vPlaca !== null && `${fmt(ar.vPlaca, 0)} V`, rpm !== null && `${fmt(rpm, 0)} rpm`, num(B.caudal) !== null && `${fmt(num(B.caudal), 0)} m³/h`, num(B.altura) !== null && `${fmt(num(B.altura), 0)} m`].filter(Boolean);
+  return `<span class="auto-txt">${partes.length ? esc(partes.join(' · ')) : 'Sin datos de placa'}${falta.length ? ` <span class="warn-t">· falta ${esc(falta.join(' y '))} del motor</span>` : ''}<small>Corriente y tensión del motor evalúan las lecturas eléctricas.</small></span>`;
+}
+
 const corto = (p) => perfilDe(p).l.replace(' (petróleo)', '');
 
 const form = {
@@ -505,6 +549,7 @@ const form = {
       diag: { trab: {}, extra: [] },
       rep: { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] },
       prue: { presU: 'bar', hid: { lect: [] }, giro: { obs: [], temps: [] }, fotos: [] },
+      arr: { presU: 'bar', pre: {}, lect: [], vib: { fotos: [] }, fotos: [] },
       monta: { base: {}, torqU: 'N·m', pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: { enc: {}, obj: {}, dej: {} }, acople: [], jet: {}, fotos: [] },
       eje: { est: [], fotos: [] },
       med: {},
@@ -527,6 +572,7 @@ const form = {
     if (!d.rep || typeof d.rep !== 'object') { d.rep = { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] }; ch = true; }
     if (!d.prue || typeof d.prue !== 'object') { prueBase(d); ch = true; }
     if (!d.monta || typeof d.monta !== 'object') { montaBase(d); ch = true; }
+    if (!d.arr || typeof d.arr !== 'object') { arrBase(d); ch = true; }
     return ch;
   },
 
@@ -544,7 +590,8 @@ const form = {
     const ds = desStats(d);
     const en = endStats(d);
     const mo = montaStats(d, s);
-    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0) + (mo.aplica ? mo.out : 0);
+    const ar = arrStats(d, s);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0) + (mo.aplica ? mo.out : 0) + (ar.aplica ? ar.nFuera : 0);
     const partes = [`Perfil ${corto(perfilInforme(d, s))}`, ds.n && `${ds.n} componentes`, e.n && `${e.n} estaciones`, m.n && `${m.n} mediciones`].filter(Boolean).join(' · ');
     return `${esc(partes)}${fuera ? ` <span class="pill lv2">${fuera} fuera de criterio</span>` : ''}`;
   },
@@ -573,14 +620,15 @@ const form = {
     const rp = repStats(d, s);
     const pr = prueStats(d, s);
     const mo = montaStats(d, s);
+    const ar = arrStats(d, s);
     const p = perfilDe(perfilInforme(d, s));
-    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0) + (mo.aplica ? mo.out : 0);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0) + (mo.aplica ? mo.out : 0) + (ar.aplica ? ar.nFuera : 0);
     const strip = [
       { l: 'Perfil', v: corto(p.v) },
       { l: 'Reempl.', v: ds.n ? ds.reemplazar : '–', cls: ds.reemplazar ? 'lv2' : '' },
       { l: 'Eje', v: e.n ? `${e.n} est.` : '–', cls: e.out ? 'lv2' : '' },
       { l: 'Medic.', v: m.n || '–' },
-      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) || (en.aplica && en.conRes) || (mo.aplica && mo.n) ? 'lv0' : '' }
+      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) || (en.aplica && en.conRes) || (mo.aplica && mo.n) || (ar.aplica && ar.nLect) ? 'lv0' : '' }
     ];
     const axTxt = rc.ax === null
       ? (rc.cAx ? `${esc(critTxt(rc.cAx, null, s))}${rc.cAx.fuente ? ` · ${esc(rc.cAx.fuente)}` : ''}` : 'Sin criterio en este perfil')
@@ -593,7 +641,8 @@ const form = {
         ? `<span class="auto-txt warn-t">${esc(pr.sold.join(', '))} con soldadura<small>Reparación: API 610 pide la prueba hidrostática.</small></span>`
         : '<span class="auto-txt">Ninguna en la Reparación<small>Igual se puede hacer si el cliente la pide.</small></span>',
       hidCrit: hidTxt(pr),
-      ...montaAutos(d, s, mo, si)
+      ...montaAutos(d, s, mo, si),
+      arrPlaca: arrPlaca(d, ar)
     };
     const warnSecs = new Set();
     if (e.out) warnSecs.add('eje');
@@ -605,6 +654,7 @@ const form = {
     if (rp.bal.out || rp.giroMal) warnSecs.add('rep');
     if (pr.out || (pr.aplica && pr.sold.length && !pr.hid.si)) warnSecs.add('pruebas');
     if (mo.aplica && (mo.out || mo.giroMal)) warnSecs.add('monta');
+    if (ar.out) warnSecs.add('arranque');
     const doneSecs = new Set();
     if (d.numero && d.cliente && d.tag) doneSecs.add('general');
     if ((d.participantes || []).length) doneSecs.add('equipo');
@@ -619,6 +669,7 @@ const form = {
     if (rp.pend === 0 && rp.giro) doneSecs.add('rep');
     if (pr.listo) doneSecs.add('pruebas');
     if (mo.listo) doneSecs.add('monta');
+    if (ar.listo) doneSecs.add('arranque');
     if (d.estadoFinal) doneSecs.add('cierre');
     return { strip, autos, warnSecs, doneSecs };
   },
@@ -671,6 +722,16 @@ const form = {
       case 'montaFotos': return slotFotos(el, ctx, {
         lista: () => montaBase(ctx.d).fotos,
         cap: 'Montaje', boton: 'Foto del montaje', ayuda: 'Base y lechada, calzas, lectura final del alineador, guarda instalada, bomba montada.'
+      });
+      case 'arrPre': return slotArrPre(el, ctx);
+      case 'arrLect': return slotArrLect(el, ctx);
+      case 'arrVibFotos': return slotFotos(el, ctx, {
+        lista: () => arrBase(ctx.d).vib.fotos,
+        cap: 'Reporte de vibración', boton: 'Foto del reporte de vibración', ayuda: 'Foto de cada hoja del reporte del cliente o del tercero que midió.'
+      });
+      case 'arrFotos': return slotFotos(el, ctx, {
+        lista: () => arrBase(ctx.d).fotos,
+        cap: 'Arranque', boton: 'Foto del arranque', ayuda: 'Manómetros y amperímetro en operación, sello sin fuga, bomba operando.'
       });
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);

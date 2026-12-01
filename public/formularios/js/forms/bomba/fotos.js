@@ -116,5 +116,7 @@ export function fotosInforme(d) {
   add(d.rep && d.rep.fotos, 'Ensamble');
   add(d.prue && d.prue.fotos, 'Pruebas');
   add(d.monta && d.monta.fotos, 'Montaje');
+  if (d.arr && d.arr.vib && d.arr.vib.si) add(d.arr.vib.fotos, 'Arranque', 'Reporte de vibración');
+  add(d.arr && d.arr.fotos, 'Arranque');
   return out;
 }

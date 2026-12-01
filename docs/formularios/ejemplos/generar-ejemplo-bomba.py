@@ -4,7 +4,8 @@
 # rechazable), diagnóstico con un trabajo por componente (uno sin decidir) y reparación y ensamble (7 de 8 trabajos hechos,
 # un reemplazo sin repuesto, balanceo en dos planos con reporte, torques, sello y lubricación) y pruebas en taller
 # (hidrostática 30 bar sin fugas por la voluta soldada y banco de 60 min con temperaturas) y montaje y alineación
-# (lechada epóxica nueva, pata coja y tuberías corregidas, alineación encontrada → dejada con objetivo térmico); datos inventados
+# (lechada epóxica nueva, pata coja y tuberías corregidas, alineación encontrada → dejada con objetivo térmico) y puesta en
+# marcha (lista previa completa, 5 lecturas hasta 90 min, reporte de vibración del cliente, aceptada); datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
@@ -122,6 +123,11 @@ def foto_rep(clave, cap, color=(10, 124, 134), fase='rep'):
     fid = f'ejemplo-bomba-{fase}-{clave}'
     fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': d}
     return {'id': fid, 'w': w, 'h': h, 'cap': cap}
+
+
+def lect(i, mi, ps, pd, q, rpm, ir, is_, it, v, bla, bloa, mla, mloa):
+    return {'id': f'ej-al-{i + 1}', 'min': mi, 'pSuc': ps, 'pDes': pd, 'caudal': q, 'rpm': rpm, 'iR': ir, 'iS': is_, 'iT': it, 'v': v,
+            'bLA': bla, 'bLOA': bloa, 'mLA': mla, 'mLOA': mloa, 'sello': 'Sin fuga visible', 'ruido': 'Normal'}
 
 
 # Reparación y ensamble: mismas claves que el diagnóstico (proc, det, hecho)
@@ -295,6 +301,22 @@ data = {
         'fotos': [foto_rep('calzas', 'Calzas bajo la pata del motor', (0, 27, 80), 'monta'), foto_rep('laser', 'Lectura final del alineador láser', (0, 27, 80), 'monta'),
                   foto_rep('guarda', 'Guarda del acople instalada', (0, 27, 80), 'monta')]
     },
+    'arr': {
+        'fecha': '2026-11-27', 'hora': '09:30', 'resp': 'Supervisor Ejemplo', 'presU': 'bar', 'amb': '31',
+        'pre': {'lub': True, 'sello': True, 'cebada': True, 'vSuc': True, 'vDes': True, 'instr': True, 'permisos': True},
+        'lect': [lect(i, *x) for i, x in enumerate([
+            ('0', '1,3', '9,8', '118', '1782', '42', '43', '42', '478', '31', '31', '32', '31'),
+            ('15', '1,3', '9,7', '119', '1781', '41', '42', '41', '477', '44', '40', '41', '38'),
+            ('30', '1,2', '9,7', '120', '1781', '41', '42', '41', '478', '52', '47', '47', '43'),
+            ('60', '1,2', '9,6', '120', '1780', '41', '42', '41', '478', '57', '50', '51', '46'),
+            ('90', '1,2', '9,6', '120', '1780', '41', '42', '41', '479', '58', '51', '52', '47')])],
+        'vib': {'si': True, 'quien': 'Predictivo del cliente: vibración dentro de lo aceptable según su reporte (ejemplo)',
+                'fotos': [foto_rep('vib', 'Reporte de vibración del cliente', (80, 80, 80), 'arr')]},
+        'res': 'Aceptada', 'repCli': 'Ing. de operaciones (ejemplo)',
+        'obs': 'Arranque con la descarga a medio abrir; se abrió por completo a los 5 min. Punto de operación cerca del nominal (ejemplo).',
+        'fotos': [foto_rep('man', 'Manómetros de succión y descarga en operación', (0, 27, 80), 'arr'),
+                  foto_rep('pinza', 'Corriente de la fase S con la pinza amperimétrica', (0, 27, 80), 'arr')]
+    },
     'causas': ['Desalineación', 'Tensión de tuberías'],
     'causaObs': 'Alineación encontrada fuera de tolerancia y tensión en la brida de descarga (ejemplo).',
     'recomendaciones': 'Corregir soportes de la tubería de descarga. Tener en almacén un juego de anillos y rodamientos (ejemplo).',
@@ -339,7 +361,7 @@ for fid in list(fotos):
         n_reales += 1
 
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.9.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.10.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:

@@ -2,6 +2,57 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 21 (01-dic-2026): Formularios SOLVERS v1.10.0 — Puesta en marcha de Bombas
+
+**Hecho (sesión 21, en juankpc):** paso **Arranque** (14.º, «Puesta en marcha», propuesta §3.13) del formulario
+Mantenimiento de bombas, app **v1.10.0** (`arranque.js` nuevo en `ASSETS`). Pasos: General · Equipo · Bomba · Sitio · Recepción ·
+Desarme · Eje · Mediciones · END · Diagnóstico · Reparación · Pruebas · Montaje · Arranque · Cierre.
+- **Cuándo aplica:** si `alcance.alineacion` («Alineación y arranque», encendida por defecto); aviso «no aplica» con botón.
+- **Datos:** `d.arr = { fecha, hora, resp, presU, amb, pre: {…}, lect: [{ id, min, pSuc, pDes, caudal, rpm, iR, iS, iT, v, bLA, bLOA,
+  mLA, mLOA, sello, ruido }], vib: { si, quien, fotos[] }, res, repCli, obs, fotos[] }`; `arrStats`, `arrBase`, `evalLect`, `preArr`
+  en `calc.js`; `migrate()` crea `d.arr` en informes viejos (sin subir `DATA_V`).
+- **Lista previa** (`slotArrPre`, 9 puntos: lubricación, sello y plan —o empaquetadura—, cebada y venteada, válvula de succión,
+  válvula de descarga en posición de arranque, guarda, instrumentos, permisos y bloqueos, sentido de giro). **Guarda** y **giro**
+  salen marcados del paso Montaje (etiqueta «del paso Montaje») mientras no se toquen; se pueden desmarcar.
+- **Lecturas** (`slotArrLect`): una tarjeta por lectura; «+ Lectura» propone 0, 15, 30, 60 min y luego +30; el placeholder muestra
+  el valor de la lectura anterior. Grupos: Proceso (P. succión/descarga en bar o psi, caudal, rpm), Eléctrico (corriente por fase
+  R/S/T y tensión; se oculta si el accionador no es motor eléctrico) y Temperatura de cojinetes (bomba LA/LOA y motor —o turbina—
+  LA/LOA); sello (Sin fuga visible / Goteo / Fuga) y ruido (Normal / Ruido anormal / Cavitación).
+- **Criterios:** cojinetes de la bomba con **API 610: < 82 °C y ≤ 40 °C sobre el ambiente** (como en Pruebas); los del motor solo se
+  informan. Corriente **≤ la de placa** (paso Bomba) y **desbalance entre fases ≤ 10 %** (desviación máxima del promedio; guía
+  práctica, NEMA MG-1 limita el de tensión al 1 %). Tensión **±10 % de la placa (NEMA MG-1 12.44)**. Fuga del sello o ruido/cavitación
+  marcan la lectura. Estabilización: variación entre las dos últimas lecturas (sin veredicto). Dato de placa a la vista (`arrPlaca`).
+- **Vibración:** Solvers no la mide; casilla «El cliente o un tercero midió la vibración» con quién/resultado y fotos del reporte.
+- **Resultado:** Aceptada / Aceptada con observaciones / No aceptada; representante del cliente; observaciones; fotos (fase «Arranque»
+  del anexo, el reporte de vibración como «Arranque · Reporte de vibración»).
+- Paso marcado si: alguna lectura fuera, «No aceptada», o hay lecturas con la lista previa incompleta. Listo: lista completa, al menos
+  una lectura y resultado.
+- PDF: sección «Puesta en marcha» después de Montaje: datos (fecha, hora, responsable, ambiente, duración, placa), lista previa en dos
+  columnas, tabla de lecturas (fuera en rojo; sello y ruido coloreados), nota con criterios y estabilización, vibración, resultado y
+  representante, aviso si se arrancó con la lista incompleta, observaciones y F-n. Las fuentes entran en «Normas y criterios».
+- **Ejemplo** regenerado (`informe-ejemplo-bomba.json`, 7,5 MB, 25 fotos, 22 reales): lista completa (guarda y giro del Montaje),
+  5 lecturas de 0 a 90 min (máx. bomba 58 °C, 41–43 A con placa 45 A, 477–479 V con placa 480 V), reporte de vibración del cliente,
+  aceptada. Tres fotos nuevas aún son cuadros «FOTO DE EJEMPLO»: `ejemplo-bomba-arr-vib`, `-arr-man`, `-arr-pinza` (prompts en
+  `fotos-bomba/PROMPTS.md`).
+- Verificado en la nube (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; temperatura 90 °C, corriente
+  47 A, tensión 420 V y cavitación marcan la tarjeta y el paso; desmarcar un punto de la lista marca el paso; «+ Lectura» → 120 min;
+  bar → psi; persiste al recargar; Turbina oculta lo eléctrico; informe viejo sin `d.arr` migra (2 de 9 desde Montaje) y genera PDF;
+  informe nuevo sin «alineación» → «no aplica» → botón; PDF revisado; axe WCAG A/AA 0 violaciones; sin scroll horizontal ni errores
+  de consola; `npm run build` limpio (dist/formularios 49 archivos).
+
+**Siguiente paso exacto (sesión 22):**
+1. Juan hace `git push`, abre la app (debe decir v1.10.0; si no, Ajustes → Buscar actualización), borra el ejemplo viejo, restaura
+   `informe-ejemplo-bomba.json` y revisa Arranque (idealmente con su papá). Si quiere, genera las 3 fotos nuevas con Gemini y
+   regenera el ejemplo (`python generar-ejemplo-bomba.py` en `docs/formularios/ejemplos/`).
+2. Juan le pasa a su papá el PDF del ejemplo y recoge sus comentarios (decisiones abiertas de las sesiones 11–21).
+3. Programar **Historial por TAG** (§3.15): ficha por TAG en el teléfono, se guarda al cerrar (estado final), precarga al crear un
+   informe con un TAG conocido, columna «anterior» en tablas y dibujo del eje, lista de TAG con buscador, entra en el respaldo.
+   Con eso el formulario de Bombas queda completo (luego: Cierre con responsables y resumen ejecutivo del PDF, §3.14 y §4).
+4. Decisiones de esta sesión sin el papá (cambiables en `calc.js`): el paso depende solo de «Alineación y arranque»; temperaturas del
+   motor sin veredicto; desbalance de corriente ≤ 10 %; tensión ±10 %; «Ruido anormal» y «Cavitación» marcan la lectura; «Goteo» no
+   marca; lista previa incompleta con lecturas marca el paso; resultado obligatorio para «listo» (el representante no).
+   Siguen abiertas las de las sesiones 20, 19, 18, 17, 16, 15, 14 (punto 3) y 11 (punto 4).
+
 ## Sesión 20 (01-dic-2026): Formularios SOLVERS v1.9.0 — Montaje y alineación de Bombas
 
 **Hecho (sesión 20, en juankpc):** paso **Montaje** (13.º, «Montaje y alineación», propuesta §3.12) del formulario
@@ -706,3 +757,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-12-01 | 18 | Formularios v1.7.0: paso Reparación y ensamble de Bombas (trabajos del diagnóstico, repuestos, balanceo con admisible ISO 21940-11, dejado, rodamientos, torques, sello, lubricación, giro final); campos condicionales `when` en el motor; PDF y ejemplo actualizados. |
 | 2026-12-01 | 19 | Formularios v1.8.0: paso Pruebas en taller de Bombas (hidrostática con criterio API 610 y lecturas cada 5 min; giro o banco con temperaturas en el tiempo); unidad variable `unitK` en el motor; PDF y ejemplo actualizados. |
 | 2026-12-01 | 20 | Formularios v1.9.0: paso Montaje y alineación de Bombas (base, lechada y nivel API RP 686; pata coja y tuberías dejado; alineación encontrada/objetivo/dejada con tolerancia por rpm; torques, giro del motor, guarda, Jet A-1); PDF y ejemplo actualizados; generador acepta fotos reales (`fotos-bomba/`) y prompts de Nano Banana para ellas. |
+| 2026-12-01 | 21 | Formularios v1.10.0: paso Puesta en marcha de Bombas (lista previa con guarda y giro del Montaje, lecturas en el tiempo con criterios de temperatura API 610, corriente y tensión de placa; vibración como reporte de terceros; resultado y representante del cliente); PDF y ejemplo actualizados. |

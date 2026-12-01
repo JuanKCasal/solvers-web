@@ -80,4 +80,12 @@ discos de madera atornillados.)
 - `ejemplo-bomba-monta-guarda.jpg`: la bomba y el motor montados en la refinería, con la guarda de acople de lámina perforada pintada
   de amarillo instalada y la placa de TAG «P-2101A».
 
+## Puesta en marcha
+- `ejemplo-bomba-arr-vib.jpg`: hoja impresa de un reporte de vibración sobre una tabla de campo, con un espectro y una tabla de
+  valores globales por punto (LA, LOA, motor), sin nombre de empresa real.
+- `ejemplo-bomba-arr-man.jpg`: la bomba operando en la refinería, con los manómetros de succión (≈1,2 bar) y descarga (≈9,6 bar)
+  instalados en las tomas de las bridas.
+- `ejemplo-bomba-arr-pinza.jpg`: mano con guante sosteniendo una pinza amperimétrica en un cable de la caja de conexiones del motor;
+  la pantalla marca «42.0 A». Sin marca visible.
+
 Si un manómetro o una pantalla no sale con el número exacto no importa: el PDF toma los valores de las tablas.

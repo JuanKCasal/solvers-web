@@ -91,8 +91,8 @@ App de formularios de campo en **https://solversindustriales.com/formularios/** 
 jsPDF en `vendor/`; PWA con `sw.js` de alcance `/formularios/`; datos solo en el teléfono: localStorage `fs:*` y fotos en IndexedDB).
 Especificación en `docs/formularios/`. Formularios: Inspección Acueducto (`js/forms/acueducto/`) y Mantenimiento de bombas
 (`js/forms/bomba/`, en construcción por fases). Comunes: `js/equipo.js` (paso Equipo), `js/pdfkit.js` (encabezado, tablas y pie del PDF).
-Bombas lleva Sitio, Recepción, Desarme, Eje, Mediciones, END, Diagnóstico, Reparación y ensamble, Pruebas en taller y
-Montaje y alineación (`end.js`, `diag.js`, `rep.js`, `pruebas.js`, `montaje.js`); faltan Puesta en marcha e Historial por TAG.
+Bombas lleva Sitio, Recepción, Desarme, Eje, Mediciones, END, Diagnóstico, Reparación y ensamble, Pruebas en taller,
+Montaje y alineación y Puesta en marcha (`end.js`, `diag.js`, `rep.js`, `pruebas.js`, `montaje.js`, `arranque.js`); falta Historial por TAG.
 Ejemplos para restaurar en `docs/formularios/ejemplos/` (generadores en Python; las fotos reales de Bombas van en
 `ejemplos/fotos-bomba/<id>.jpg` y reemplazan los cuadros «FOTO DE EJEMPLO»).
 Fases condicionales: la sección declara `when(d)` y `na: { text, k, label }` (aviso «no aplica» con botón que marca la casilla `k` de General).

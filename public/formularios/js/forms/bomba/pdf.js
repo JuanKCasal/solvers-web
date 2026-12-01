@@ -1,7 +1,6 @@
 // Mantenimiento de bombas · PDF (A4; estándar §4 y propuesta §4).
 // Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones,
-// END, Diagnóstico, Reparación y ensamble, Pruebas en taller, Montaje y alineación y Cierre; la puesta en marcha se suma
-// al programarla.
+// END, Diagnóstico, Reparación y ensamble, Pruebas en taller, Montaje y alineación, Puesta en marcha y Cierre.
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fechaVE } from '../../util.js';
 import { desdeMm } from '../../unidades.js';
@@ -12,7 +11,8 @@ import { ejeGeom } from './eje.js';
 import { fotosInforme } from './fotos.js';
 import {
   ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, montaStats, accionCls, FUENTE_BAL, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
-  PATAS, ALIN_FILAS, esRodamiento, COLS_T, RES_HID, RES_GIRO, FUGA_SELLO, FUENTE_HID, FUENTE_TEMP, HID_MIN, GIRO_MOTOR
+  PATAS, ALIN_FILAS, esRodamiento, COLS_T, RES_HID, RES_GIRO, FUGA_SELLO, FUENTE_HID, FUENTE_TEMP, HID_MIN, GIRO_MOTOR,
+  arrStats, RES_ARR, SELLO_ARR, RUIDO_ARR, FUENTE_CORR, FUENTE_TENS
 } from './calc.js';
 
 const v = (x, suf = '') => (x === null || x === undefined || x === '' ? '—' : `${x}${suf}`);
@@ -94,8 +94,9 @@ export async function generarPdfInforme(d, s, rec) {
   const dg = diagStats(d, s);
   const A0 = d.alcance || {};
   const mo = montaStats(d, s);
+  const ar = arrStats(d, s);
   // Fotos del anexo (numeradas F-1…) antes de las tablas, para citarlas
-  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end) && (x.fase !== 'Pruebas' || A0.pruebas) && (x.fase !== 'Montaje' || mo.aplica))
+  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end) && (x.fase !== 'Pruebas' || A0.pruebas) && (x.fase !== 'Montaje' || mo.aplica) && (x.fase !== 'Arranque' || ar.aplica))
     .map((x, i) => {
       let cap = String(x.f.cap || '').trim();
       if (x.sub && cap.startsWith(x.sub)) cap = cap.slice(x.sub.length).replace(/^[\s·:,-]+/, '');
@@ -528,6 +529,69 @@ export async function generarPdfInforme(d, s, rec) {
     if (extraM.length) k.kv(extraM, 1, { lw: 26, wrap: [1] });
   }
 
+  /* Puesta en marcha */
+  if (ar.aplica) {
+    const Ar = d.arr || {};
+    const Vb = Ar.vib || {};
+    const u = ar.u;
+    const f1 = (x) => (x === null || x === undefined ? '—' : fmt(x, 1));
+    k.h4(`${n++}. PUESTA EN MARCHA${ar.nFuera ? ` · ${ar.nFuera} lectura${ar.nFuera > 1 ? 's' : ''} fuera de criterio` : ''}`, 40);
+    k.kv([
+      ['Fecha', v(fechaVE(Ar.fecha) || '')], ['Hora', v(Ar.hora)], ['Responsable', v(Ar.resp)],
+      ['T. ambiente', ar.amb === null ? '—' : `${f1(ar.amb)} °C`], ['Duración', ar.dur === null ? '—' : `${fmt(ar.dur, 0)} min`],
+      ['Placa', ar.elec ? [ar.iPlaca !== null && `${f1(ar.iPlaca)} A`, ar.vPlaca !== null && `${fmt(ar.vPlaca, 0)} V`, num(B.rpm) !== null && `${fmt(num(B.rpm), 0)} rpm`].filter(Boolean).join(' · ') || '—' : v((B.acc || {}).tipo)]
+    ], 3, { lw: 21 });
+    const preRows = [];
+    for (let i = 0; i < ar.pre.length; i += 2) {
+      const c = (x) => (x ? [x.l, x.on ? { t: 'Sí', color: LV_TXT[0], fill: LV_FILL[0], bold: true, align: 'center' } : { t: '—', color: GRIS, align: 'center' }] : ['', '']);
+      preRows.push([...c(ar.pre[i]), ...c(ar.pre[i + 1])]);
+    }
+    k.table([{ t: `Lista previa al arranque (${ar.preN} de ${ar.pre.length})`, w: 81 }, { t: '', w: 12 }, { t: '', w: 81 }, { t: '', w: 12 }], preRows, { fs: 6.6, wrap: [0, 2] });
+    if (ar.lect.length) {
+      const rojo = (t) => ({ t, color: LV_TXT[2], fill: LV_FILL[2], bold: true, align: 'right' });
+      const num1 = (x) => (x === null ? '—' : f1(x));
+      const celda = (x, k2) => (x.v[k2] === null ? { t: '—', align: 'right' } : x.res[k2] === false ? rojo(num1(x.v[k2])) : { t: num1(x.v[k2]), align: 'right' });
+      let cols = [{ t: 'min', w: 10, align: 'right' }, { t: `P. succ. (${u})`, w: 14, align: 'right' }, { t: `P. desc. (${u})`, w: 14, align: 'right' }, { t: 'Caudal m3/h', w: 16, align: 'right' }, { t: 'rpm', w: 12, align: 'right' }];
+      if (ar.elec) cols.push({ t: 'I R / S / T (A)', w: 22, align: 'right' }, { t: 'Tensión (V)', w: 12, align: 'right' });
+      const accL = (B.acc || {}).tipo === 'Turbina' ? 'Turbina' : 'Motor';
+      cols.push({ t: 'Bomba LA', w: 13, align: 'right' }, { t: 'Bomba LOA', w: 13, align: 'right' }, { t: `${accL} LA`, w: 13, align: 'right' }, { t: `${accL} LOA`, w: 13, align: 'right' }, { t: 'Sello', w: 17 }, { t: 'Ruido', w: 16 });
+      const tot = cols.reduce((a, c) => a + c.w, 0);
+      cols = cols.map((c) => ({ ...c, w: (c.w * W) / tot }));
+      const emp = B.sello === 'Empaquetadura';
+      const rows = ar.lect.map((x) => {
+        const r = [x.min === null ? '—' : fmt(x.min, 0), num1(x.v.pSuc), num1(x.v.pDes), num1(x.v.caudal), x.v.rpm === null ? '—' : fmt(x.v.rpm, 0)].map((t) => (typeof t === 'string' ? { t, align: 'right' } : t));
+        if (ar.elec) {
+          const fs = ['iR', 'iS', 'iT'].map((k2) => x.v[k2]);
+          const it = fs.some((y) => y !== null) ? fs.map((y) => (y === null ? '—' : f1(y))).join(' / ') : '—';
+          r.push(['iR', 'iS', 'iT'].some((k2) => x.res[k2] === false) ? rojo(it) : { t: it, align: 'right' }, celda(x, 'v'));
+        }
+        r.push(celda(x, 'bLA'), celda(x, 'bLOA'), celda(x, 'mLA'), celda(x, 'mLOA'));
+        const se = x.r.sello;
+        r.push(!se ? '—' : se === SELLO_ARR[2] ? lvC(2, se) : se === SELLO_ARR[1] && !emp ? lvC(1, se) : lvC(0, se, false));
+        const ru = x.r.ruido;
+        r.push(!ru ? '—' : ru === RUIDO_ARR[0] ? lvC(0, ru, false) : lvC(2, ru));
+        return r;
+      });
+      k.table(cols, rows, { fs: 6.4, wrap: [cols.length - 2, cols.length - 1] });
+      const notas = [`Temperaturas en °C. Cojinetes de la bomba: ${FUENTE_TEMP}; los del accionador solo se informan`];
+      if (ar.elec) notas.push(FUENTE_CORR, FUENTE_TENS);
+      if (ar.estab) notas.push(`Últimas dos lecturas: variación ${f1(ar.estab.dT)} °C en ${fmt(ar.estab.dt, 0)} min`);
+      if (emp) notas.push('Con empaquetadura, un goteo es normal');
+      k.nota(notas.join('. ') + '.');
+    } else k.texto('Lecturas de arranque: sin registrar.');
+    const fv = refsTxt(Vb.fotos, nums);
+    k.kv([['Vibración', Vb.si ? `${Vb.quien || 'Medida por el cliente o un tercero'}${fv ? ` (reporte ${fv})` : ''}` : 'Solvers no la mide; no se anexó reporte de terceros.']], 1, { lw: 26, wrap: [1] });
+    const resI = ar.res ? RES_ARR.indexOf(ar.res) : -1;
+    const resC = ar.res ? lvC(resI === 0 ? 0 : resI === 1 ? 1 : 2, ar.res) : { t: 'Pendiente', color: GRIS };
+    k.table([{ t: '', w: 26 }, { t: '', w: 67 }, { t: '', w: 26 }, { t: '', w: 67 }], [[
+      { t: 'Operación', fill: CAB, color: AZUL, bold: true }, resC, { t: 'Rep. del cliente', fill: CAB, color: AZUL, bold: true }, v(Ar.repCli)
+    ]], { head: false, fs: 7.4, rh: 5.4 });
+    if (ar.preIncompleta) k.texto(`Atención: se arrancó con la lista previa incompleta (${ar.preN} de ${ar.pre.length}).`);
+    const fa = refsTxt(Ar.fotos, nums);
+    const extraA = [['Observaciones', Ar.obs], ['Fotos', fa]].filter((x) => x[1]);
+    if (extraA.length) k.kv(extraA, 1, { lw: 26, wrap: [1] });
+  }
+
   /* Cierre */
   k.h4(`${n++}. CIERRE`);
   k.kv([['Causa probable', (d.causas || []).join(', ') || '—'], ['Estado final', v(d.estadoFinal)], ['Justificación', v(d.causaObs)], ['Recomendaciones', v(d.recomendaciones)], ['Observaciones', v(d.obs)]], 1, { lw: 26, wrap: [1] });
@@ -543,6 +607,11 @@ export async function generarPdfInforme(d, s, rec) {
     if (mo.rTen !== null && mo.cTen) fSitio.push(mo.cTen.fuente);
     if (mo.rNiv !== null) fSitio.push(mo.cNiv.fuente);
     if (mo.rAlin !== null && mo.tol) fSitio.push(mo.tol.fuente);
+  }
+  if (ar.aplica) {
+    if (ar.rT !== null) fSitio.push(FUENTE_TEMP);
+    if (ar.lect.some((x) => x.rI !== null || x.rDesb !== null)) fSitio.push(FUENTE_CORR);
+    if (ar.lect.some((x) => x.res.v !== null)) fSitio.push(FUENTE_TENS);
   }
   const fuentes = [...new Set([...fSitio.filter(Boolean), ...med.rows.filter((r) => r.c && r.c.fuente && (r.enc.v !== null || r.dej.v !== null)).map((r) => r.c.fuente), ...eje.rows.map((r) => r.st.crit && r.st.crit.fuente).filter(Boolean)])];
   k.texto(`Perfil ${perfil.l}: ${perfil.normas}. El valor del manual del fabricante manda cuando existe (filas marcadas «Fabricante»).`);

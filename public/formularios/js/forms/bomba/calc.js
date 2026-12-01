@@ -862,6 +862,138 @@ export function montaStats(d, s) {
   };
 }
 
+/* ---------------------------- Puesta en marcha (propuesta §3.13) ---------------------------- */
+// d.arr = { fecha, hora, resp, presU: 'bar'|'psi', amb (°C),
+//   pre: { lub, sello, cebada, vSuc, vDes, guarda, instr, permisos, giro } (true/false; sin marcar, guarda y giro salen del paso Montaje),
+//   lect: [{ id, min, pSuc, pDes, caudal, rpm, iR, iS, iT, v, bLA, bLOA, mLA, mLOA, sello, ruido }],
+//   vib: { si, quien, fotos[] } (Solvers no mide vibración: se anexa el reporte del cliente o de un tercero),
+//   res, repCli, obs, fotos[] }
+// El paso aplica si alcance.alineacion («Alineación y arranque»). Criterios: temperatura de cojinetes de la bomba con API 610
+// (< 82 °C y ≤ 40 °C sobre el ambiente), corriente ≤ placa, desbalance de corriente ≤ 10 %, tensión ±10 % de la placa.
+
+export const PRE_ARR = [
+  { k: 'lub', l: 'Lubricación con nivel correcto (bomba y motor)' },
+  { k: 'sello', l: 'Sello y su plan de lavado operativos', lEmp: 'Empaquetadura ajustada (con goteo) y su lavado operativo' },
+  { k: 'cebada', l: 'Bomba cebada y venteada' },
+  { k: 'vSuc', l: 'Válvula de succión abierta por completo' },
+  { k: 'vDes', l: 'Válvula de descarga en posición de arranque (según el tipo de bomba y el manual)' },
+  { k: 'guarda', l: 'Guarda del acople instalada', monta: true },
+  { k: 'instr', l: 'Instrumentos instalados y operativos (manómetros, amperímetro, termómetro)' },
+  { k: 'permisos', l: 'Permisos cerrados y bloqueos retirados' },
+  { k: 'giro', l: 'Sentido de giro verificado', monta: true }
+];
+export const SELLO_ARR = ['Sin fuga visible', 'Goteo', 'Fuga'];
+export const RUIDO_ARR = ['Normal', 'Ruido anormal', 'Cavitación'];
+export const RES_ARR = ['Aceptada', 'Aceptada con observaciones', 'No aceptada'];
+export const MIN_ARR = [0, 15, 30, 60];
+export const DESB_MAX = 10;
+export const TENS_TOL = 10;
+export const FUENTE_CORR = 'Corriente ≤ corriente de placa; desbalance entre fases ≤ 10 % (desviación máxima del promedio; guía práctica, NEMA MG-1 limita el de tensión al 1 %)';
+export const FUENTE_TENS = 'NEMA MG-1 12.44: tensión dentro de ±10 % de la de placa';
+/** Columnas de cada lectura: g = grupo (proc, elec, temp); ev = se evalúa. */
+export const COLS_ARR = [
+  { k: 'pSuc', l: 'P. succión', c: 'P. succ.', g: 'proc', u: 'pres' }, { k: 'pDes', l: 'P. descarga', c: 'P. desc.', g: 'proc', u: 'pres' },
+  { k: 'caudal', l: 'Caudal', g: 'proc', u: 'm³/h' }, { k: 'rpm', l: 'rpm', g: 'proc', u: '' },
+  { k: 'iR', l: 'I fase R', g: 'elec', u: 'A' }, { k: 'iS', l: 'I fase S', g: 'elec', u: 'A' }, { k: 'iT', l: 'I fase T', g: 'elec', u: 'A' },
+  { k: 'v', l: 'Tensión', g: 'elec', u: 'V' },
+  { k: 'bLA', l: 'Bomba LA', g: 'temp', u: '°C' }, { k: 'bLOA', l: 'Bomba LOA', g: 'temp', u: '°C' },
+  { k: 'mLA', l: 'Motor LA', g: 'temp', u: '°C' }, { k: 'mLOA', l: 'Motor LOA', g: 'temp', u: '°C' }
+];
+const FASES = ['iR', 'iS', 'iT'];
+const T_BOMBA = ['bLA', 'bLOA'];
+const T_TODAS = ['bLA', 'bLOA', 'mLA', 'mLOA'];
+
+/** ¿El accionador es un motor eléctrico? (vacío = sí: es lo habitual). */
+export const esElectrico = (d) => { const t = ((d.bomba || {}).acc || {}).tipo; return !t || t === 'Motor eléctrico'; };
+
+/** Asegura la forma de d.arr (informes viejos o recién migrados). */
+export function arrBase(d) {
+  if (!d.arr || typeof d.arr !== 'object') d.arr = {};
+  const P = d.arr;
+  if (!P.presU) P.presU = 'bar';
+  if (!P.pre || typeof P.pre !== 'object') P.pre = {};
+  if (!Array.isArray(P.lect)) P.lect = [];
+  if (!P.vib || typeof P.vib !== 'object') P.vib = {};
+  if (!Array.isArray(P.vib.fotos)) P.vib.fotos = [];
+  if (!Array.isArray(P.fotos)) P.fotos = [];
+  return P;
+}
+
+/** Valor de un punto de la lista previa: lo marcado manda; sin marcar, guarda y giro salen del paso Montaje. */
+export function preArr(d, it) {
+  const v = ((d.arr || {}).pre || {})[it.k];
+  if (v === true || v === false) return { on: v, auto: false };
+  if (!it.monta) return { on: false, auto: false };
+  const Mo = d.monta || {};
+  const A0 = d.alcance || {};
+  if (!(A0.monta || A0.alineacion)) return { on: false, auto: false };
+  const on = it.k === 'guarda' ? !!Mo.guarda : GIRO_MOTOR.slice(0, 2).includes(Mo.giroMotor);
+  return { on, auto: on };
+}
+
+/** Evaluación de una lectura de arranque. */
+export function evalLect(r, ctxA) {
+  const v = {};
+  COLS_ARR.forEach((c) => { v[c.k] = num(r[c.k]); });
+  const res = {};
+  T_TODAS.forEach((k) => { res[k] = T_BOMBA.includes(k) ? evalTemp(v[k], ctxA.amb) : null; });
+  const fases = FASES.map((k) => v[k]).filter((x) => x !== null);
+  let iMax = fases.length ? Math.max(...fases) : null;
+  let desb = null;
+  if (fases.length === 3) {
+    const prom = fases.reduce((a, b) => a + b, 0) / 3;
+    desb = prom > 0 ? (Math.max(...fases.map((x) => Math.abs(x - prom))) / prom) * 100 : null;
+  }
+  const elec = ctxA.elec;
+  const rI = elec && iMax !== null && ctxA.iPlaca !== null ? iMax <= ctxA.iPlaca + 1e-9 : null;
+  const rDesb = elec && desb !== null ? desb <= DESB_MAX + 1e-9 : null;
+  FASES.forEach((k) => { res[k] = v[k] === null ? null : rI === false && v[k] > ctxA.iPlaca + 1e-9 ? false : rDesb === false ? false : rI === null && rDesb === null ? null : true; });
+  const dV = elec && v.v !== null && ctxA.vPlaca ? ((v.v - ctxA.vPlaca) / ctxA.vPlaca) * 100 : null;
+  res.v = dV === null ? null : Math.abs(dV) <= TENS_TOL + 1e-9;
+  const rSello = r.sello ? r.sello !== SELLO_ARR[2] : null;
+  const rRuido = r.ruido ? r.ruido === RUIDO_ARR[0] : null;
+  const todos = [...T_BOMBA.map((k) => res[k]), rI, rDesb, res.v, rSello, rRuido];
+  const fuera = todos.includes(false);
+  const n = COLS_ARR.filter((c) => v[c.k] !== null).length + (r.sello ? 1 : 0) + (r.ruido ? 1 : 0);
+  return { r, min: num(r.min), v, res, iMax, desb, rI, rDesb, dV, rSello, rRuido, n, r0: fuera ? false : todos.some((x) => x === true) ? true : null };
+}
+
+/** Datos del paso: lista previa, lecturas en el tiempo (con criterios), estabilización y resultado. */
+export function arrStats(d, s) {
+  const P = d.arr || {};
+  const B = d.bomba || {};
+  const ac = B.acc || {};
+  const aplica = !!(d.alcance && d.alcance.alineacion);
+  const elec = esElectrico(d);
+  const ctxA = { amb: num(P.amb), elec, iPlaca: num(ac.corriente), vPlaca: num(ac.tension) };
+  const emp = B.sello === 'Empaquetadura';
+  const pre = PRE_ARR.map((it) => ({ ...it, l: emp && it.lEmp ? it.lEmp : it.l, ...preArr(d, it) }));
+  const preN = pre.filter((x) => x.on).length;
+  const lect = (Array.isArray(P.lect) ? P.lect : []).filter((r) => r && r.id).map((r) => evalLect(r, ctxA));
+  const conDatos = lect.filter((x) => x.n);
+  const tB = conDatos.flatMap((x) => T_BOMBA.map((k) => x.v[k])).filter((x) => x !== null);
+  const rTs = conDatos.flatMap((x) => T_BOMBA.map((k) => x.res[k])).filter((x) => x !== null);
+  const conMin = lect.filter((t) => t.min !== null && T_TODAS.some((k) => t.v[k] !== null));
+  let estab = null;
+  if (conMin.length >= 2) {
+    const [a, b] = conMin.slice(-2);
+    const dif = T_TODAS.map((k) => (a.v[k] !== null && b.v[k] !== null ? Math.abs(b.v[k] - a.v[k]) : null)).filter((x) => x !== null);
+    estab = dif.length ? { dT: Math.max(...dif), dt: b.min - a.min } : null;
+  }
+  const mins = lect.map((x) => x.min).filter((x) => x !== null);
+  const res = P.res || '';
+  const nFuera = conDatos.filter((x) => x.r0 === false).length;
+  const preIncompleta = conDatos.length > 0 && preN < pre.length;
+  return {
+    aplica, elec, ...ctxA, u: P.presU || 'bar', pre, preN, preOk: preN === pre.length, lect, nLect: conDatos.length,
+    tMax: tB.length ? Math.max(...tB) : null, rT: rTs.length ? !rTs.includes(false) : null, estab,
+    dur: mins.length ? Math.max(...mins) : null, nFuera, preIncompleta, res,
+    rRes: res ? (res === RES_ARR[2] ? false : true) : null,
+    out: aplica && (nFuera > 0 || res === RES_ARR[2] || preIncompleta),
+    listo: aplica && preN === pre.length && conDatos.length > 0 && !!res
+  };
+}
+
 /* ---------------------------- Textos ---------------------------- */
 
 const esLong = (m) => !m || (m.kind !== 'num' && m.kind !== 'fases');

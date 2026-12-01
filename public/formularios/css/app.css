@@ -569,3 +569,19 @@ details.fab .grid { margin-top: 8px; }
 .at-l { font-size: .74rem; font-weight: 700; color: var(--oscuro); line-height: 1.2; }
 .at-l small { display: block; font-weight: 600; color: var(--suave); }
 .at-r { text-align: center; }
+/* Puesta en marcha: lista previa y una tarjeta por lectura de arranque */
+.pre-l { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.chk.pre { align-items: flex-start; min-height: 44px; padding: 6px 0; font-size: .88rem; border-bottom: 1px solid #eef0f3; }
+.chk.pre:last-child { border-bottom: 0; }
+.chk.pre input { flex: 0 0 auto; margin: 0; }
+.chk.pre .tag { font-size: .7rem; }
+.lc { border: 1px solid #e3e7ec; border-left: 4px solid var(--azul); border-radius: 10px; padding: 8px 10px 4px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; background: var(--blanco); }
+.lc.x { border-left-color: var(--lv2); }
+.lc-h { display: flex; align-items: center; gap: 8px; }
+.lc-t { flex: 1; font-weight: 800; color: var(--azul); font-size: .92rem; }
+.lc-min { display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 700; color: var(--suave); }
+.lc-min input { width: 70px; min-height: 44px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.lc-g { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); margin-top: 2px; }
+.lc .ft { justify-content: flex-end; }
+.lc .ft span small { font-weight: 600; }
+.lc .fld { margin: 0; }
