@@ -28,3 +28,9 @@ brochure/
 
 # Archivos que la app de Claude deja en la carpeta (no se publican)
 Claude outputs/
+
+# Fotos reales del ejemplo de Bombas (originales pesados, ~3 MB c/u): el JSON del ejemplo ya las lleva reducidas
+docs/formularios/ejemplos/fotos-bomba/*.jpg
+docs/formularios/ejemplos/fotos-bomba/*.jpeg
+docs/formularios/ejemplos/fotos-bomba/*.png
+docs/formularios/ejemplos/fotos-bomba/*.webp
