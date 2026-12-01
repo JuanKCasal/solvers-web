@@ -397,6 +397,87 @@ export function sitioStats(d, s) {
   };
 }
 
+/* ---------------------------- Recepción en taller (propuesta §3.3) ---------------------------- */
+// d.recep = { fecha, hora, entrego, transporte, conjunto, estado[], faltantes, gira, ruido, axial, radial (mm),
+//             aceite[], muestra, obs, fotos[] } · cada foto { id, w, h, cap, req } (req = foto obligatoria que cubre).
+
+export const CONJUNTOS = ['Bomba sola', 'Con motor', 'Con motor y base', 'Solo rotor'];
+export const ESTADO_LLEGADA = ['Bridas tapadas', 'Placa presente', 'Faltan piezas', 'Piezas sueltas', 'Daño de transporte', 'Pintura deteriorada'];
+export const GIRO_LIBRE = ['Sí', 'Con dificultad', 'Trabada'];
+export const ACEITE = ['Nivel normal', 'Nivel bajo', 'Sin aceite', 'Oscuro', 'Con agua / lechoso', 'Partículas metálicas', 'Lubricada con grasa'];
+// Fotos obligatorias de recepción (propuesta §3.3). Editables en ⚙ (forms.bomba.fotosRecep).
+export const FOTOS_RECEP = ['Frente', 'Atrás', 'Lado izquierdo', 'Lado derecho', 'Placa', 'Bridas', 'Zona de sello', 'Acople'];
+
+export function fotosRecepReq(s) {
+  const L = (s.forms.bomba || {}).fotosRecep;
+  return (Array.isArray(L) ? L : FOTOS_RECEP).map((x) => String(x).trim()).filter(Boolean);
+}
+
+/** Recepción: juego axial «tal como llega» contra el criterio del juego axial del perfil y fotos obligatorias. */
+export function recepStats(d, s) {
+  const R = d.recep || {};
+  const cAx = critBase('juegoAxial', d, s);
+  const ax = num(R.axial);
+  const fotos = Array.isArray(R.fotos) ? R.fotos : [];
+  const req = fotosRecepReq(s).map((l) => ({ l, ok: fotos.some((f) => f.req === l) }));
+  const rAx = cumple(ax, cAx);
+  return {
+    ax, rad: num(R.radial), cAx, rAx, req,
+    nReq: req.length, okReq: req.filter((x) => x.ok).length,
+    out: rAx === false ? 1 : 0,
+    n: [R.conjunto, R.gira, ax, R.entrego].filter((x) => x !== undefined && x !== null && x !== '').length + fotos.length
+  };
+}
+
+/* ---------------------------- Desarme e inspección visual (propuesta §3.4) ---------------------------- */
+// d.desarme = { fecha, resp, marcas, comp: [{ id, nombre, estado, danos[], marca, ubic, obs, fotos[] }], obs, fotos[] }
+// La lista de componentes sale del tipo de bomba (⚙: compCh, compVt, compSum) y se puede editar en cada informe.
+
+export const ESTADOS_COMP = ['Bueno', 'Desgaste normal', 'Dañado', 'Reemplazar'];
+export const estadoCls = (e) => (e === 'Bueno' ? 'lv0' : e === 'Dañado' ? 'lv1' : e === 'Reemplazar' ? 'lv2' : '');
+export const DANOS = [
+  'Desgaste', 'Rozamiento', 'Corrosión', 'Erosión', 'Cavitación', 'Picaduras', 'Fisura', 'Deformación', 'Depósitos / incrustación',
+  'Decoloración por temperatura', 'Ataque químico', 'Falla de soldadura', 'Rosca dañada'
+];
+export const DANOS_ROD = ['Picadura', 'Desconchado', 'Falso brinelado', 'Corrosión', 'Sobrecalentamiento', 'Contaminación', 'Patinaje', 'Giro en el asiento'];
+export const esRodamiento = (nombre) => /rodamiento/i.test(String(nombre || ''));
+export const COMPONENTES = {
+  ch: [
+    'Carcasa / voluta', 'Tapa de la carcasa', 'Impulsor', 'Anillo de carcasa delantero', 'Anillo de carcasa trasero',
+    'Anillo del impulsor delantero', 'Anillo del impulsor trasero', 'Eje', 'Camisa del eje', 'Tuerca del impulsor', 'Chavetas',
+    'Sello mecánico / empaquetadura', 'Buje de garganta', 'Rodamiento LA', 'Rodamiento LOA', 'Caja de rodamientos',
+    'Sellos de aceite / laberintos', 'Deflectores', 'Anillo de aceite', 'Acople', 'Juntas', 'Pernos y espárragos'
+  ],
+  vt: [
+    'Cabezal de descarga', 'Columna', 'Eje de línea', 'Acoples del eje de línea', 'Bujes de línea', 'Tazones', 'Impulsores',
+    'Bujes de tazón', 'Anillos de desgaste', 'Campana de succión / colador', 'Eje de la bomba', 'Sello mecánico / empaquetadura',
+    'Tuerca de ajuste / collar de empuje', 'Acople del motor', 'Juntas', 'Pernos y espárragos'
+  ],
+  sum: [
+    'Motor', 'Cable de potencia', 'Sello mecánico superior', 'Sello mecánico inferior', 'Cámara de aceite', 'Impulsor',
+    'Anillo de desgaste', 'Voluta / carcasa', 'Eje', 'Rodamiento superior', 'Rodamiento inferior', 'Rejilla / colador de succión',
+    'Juntas y o-rings', 'Pernos'
+  ]
+};
+export const COMP_KEY = { ch: 'compCh', vt: 'compVt', sum: 'compSum' };
+
+/** Lista de componentes del tipo de bomba según ⚙ (o la de fábrica). */
+export function componentesDe(tipo, s) {
+  const t = COMP_KEY[tipo] ? tipo : 'ch';
+  const L = (s.forms.bomba || {})[COMP_KEY[t]];
+  return (Array.isArray(L) ? L : COMPONENTES[t]).map((x) => String(x).trim()).filter(Boolean);
+}
+
+export function desStats(d) {
+  const D = d.desarme || {};
+  const comp = Array.isArray(D.comp) ? D.comp : [];
+  const cnt = (e) => comp.filter((c) => c.estado === e).length;
+  return {
+    comp, n: comp.length, insp: comp.filter((c) => c.estado).length,
+    bueno: cnt('Bueno'), normal: cnt('Desgaste normal'), danado: cnt('Dañado'), reemplazar: cnt('Reemplazar')
+  };
+}
+
 /* ---------------------------- Textos ---------------------------- */
 
 const esLong = (m) => !m || (m.kind !== 'num' && m.kind !== 'fases');

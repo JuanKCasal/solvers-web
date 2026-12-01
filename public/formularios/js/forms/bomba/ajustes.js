@@ -4,7 +4,7 @@
 // Valores de la propuesta §5: los marcados «verificar» esperan la confirmación del papá de Juan.
 import { esc, num } from '../../util.js';
 import { unidadCaptura, ETIQUETA, editarLen, leerLen } from '../../unidades.js';
-import { PERFILES, CRITERIOS_FABRICA, CRIT_FILAS, CRIT_V, TOL_ALIN, FUENTE_ALIN } from './calc.js';
+import { PERFILES, CRITERIOS_FABRICA, CRIT_FILAS, CRIT_V, TOL_ALIN, FUENTE_ALIN, FOTOS_RECEP, COMPONENTES } from './calc.js';
 
 // Holguras diametrales mínimas de anillos de desgaste según el Ø del elemento giratorio (API 610; manual Goulds 3620).
 const HOLGURAS = [
@@ -22,7 +22,11 @@ const defaults = {
   criterios: JSON.parse(JSON.stringify(CRITERIOS_FABRICA)),
   holguras: HOLGURAS,
   tolAlin: JSON.parse(JSON.stringify(TOL_ALIN)),
-  fuenteAlin: FUENTE_ALIN
+  fuenteAlin: FUENTE_ALIN,
+  fotosRecep: [...FOTOS_RECEP],
+  compCh: [...COMPONENTES.ch],
+  compVt: [...COMPONENTES.vt],
+  compSum: [...COMPONENTES.sum]
 };
 
 /* ---------------------------- Editor de criterios (custom) ---------------------------- */
@@ -129,6 +133,16 @@ export const settingsBomba = {
           columns: [{ key: 'rpm', label: 'Hasta rpm', type: 'number', placeholder: '1800' }, { key: 'par', label: 'Paralela (mm)', type: 'number', placeholder: '0,038' }, { key: 'ang', label: 'Angular (mm/m)', type: 'number', placeholder: '0,5' }]
         },
         { key: 'fuenteAlin', label: 'Fuente de las tolerancias', type: 'text' }
+      ]
+    },
+    {
+      title: 'Recepción y desarme',
+      help: 'Un valor por línea. Los cambios valen para los informes nuevos y para «Cargar componentes» en los que aún no tienen la lista.',
+      fields: [
+        { key: 'fotosRecep', label: 'Fotos obligatorias de recepción', type: 'list', rows: 8 },
+        { key: 'compCh', label: 'Componentes · centrífuga horizontal', type: 'list', rows: 10, help: 'Los que contienen «rodamiento» piden marca y designación y modo de daño.' },
+        { key: 'compVt', label: 'Componentes · vertical tipo turbina', type: 'list', rows: 8 },
+        { key: 'compSum', label: 'Componentes · sumergible', type: 'list', rows: 8 }
       ]
     },
     {

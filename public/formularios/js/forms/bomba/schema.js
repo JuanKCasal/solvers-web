@@ -3,8 +3,9 @@
 // v1.3.0 (sesión 14): General, Equipo, Bomba, Levantamiento del eje, Mediciones (encontrado/dejado) y Cierre con PDF.
 // v1.4.0 (sesión 15): Sitio y desmontaje (si Solvers desmonta: lecturas operando, pata coja, tensión de tuberías,
 // alineación encontrada, base y fotos). Las fases condicionales usan sec.when / sec.na (app.js).
-// Pendiente: Recepción, Desarme, END, Diagnóstico, Reparación/balanceo, Pruebas, Montaje, Puesta en marcha
-// e Historial por TAG (ver HANDOFF.md).
+// v1.5.0 (sesión 16): Recepción en taller (estado tal como llega, juego axial, aceite, fotos obligatorias) y Desarme
+// (marcas de posición y una ficha por componente: estado, daño, ubicación, fotos).
+// Pendiente: END, Diagnóstico, Reparación/balanceo, Pruebas, Montaje, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
@@ -14,13 +15,16 @@ import { esc, num, todayISO, fechaVE, safeName, shareOrDownload, download } from
 import { icon } from '../../ui.js';
 import {
   DATA_V, TIPOS, PERFILES, perfilDe, perfilInforme, SINTOMAS, TRABAJOS, CAUSAS, ESTADO_FINAL, ROLES_BOMBA, TIPOS_INSTR_BOMBA,
-  ejeStats, medStats, sitioStats, OBS_OPERANDO
+  ejeStats, medStats, sitioStats, recepStats, desStats, fotosRecepReq, critTxt, resTxt,
+  OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
 import { slotEje } from './eje.js';
 import { slotMediciones } from './mediciones.js';
 import { slotSitio } from './sitio.js';
-import { slotFotos } from './fotos.js';
+import { slotFotos, slotFotosReq } from './fotos.js';
+import { slotDesarme } from './desarme.js';
+import { fmtLen } from '../../unidades.js';
 import { generarPdfInforme } from './pdf.js';
 
 const sections = [
@@ -41,7 +45,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; recepción, desarme, END, reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio; recepción y desarme van siempre; END, reparación, pruebas, montaje y arranque se programan en las próximas versiones.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -122,6 +126,44 @@ const sections = [
     ]
   },
   {
+    id: 'recepcion', title: 'Recepción', heading: 'Recepción en taller',
+    items: [
+      { type: 'note', html: 'Estado <b>tal como llega</b> al taller, antes de abrir la bomba.' },
+      { type: 'date', k: 'recep.fecha', label: 'Fecha', half: true },
+      { type: 'time', k: 'recep.hora', label: 'Hora', half: true, now: true },
+      { type: 'text', k: 'recep.entrego', label: 'Entregó', half: true, placeholder: 'Chofer del cliente…' },
+      { type: 'text', k: 'recep.transporte', label: 'Transporte', half: true, opt: true, placeholder: 'Camión, gandola…' },
+      { type: 'seg', k: 'recep.conjunto', label: 'Conjunto recibido', options: CONJUNTOS },
+      { type: 'multi', k: 'recep.estado', label: 'Estado', options: ESTADO_LLEGADA, sm: true },
+      { type: 'text', k: 'recep.faltantes', label: 'Faltantes, piezas sueltas o daños', opt: true },
+      { type: 'seg', k: 'recep.gira', label: '¿Gira libre a mano?', options: GIRO_LIBRE },
+      { type: 'check', k: 'recep.ruido', label: 'Ruido al girar' },
+      { type: 'heading', label: 'Tal como llega', help: 'Con comparador, antes de desarmar.' },
+      { type: 'len', k: 'recep.axial', label: 'Juego axial del eje', half: true },
+      { type: 'len', k: 'recep.radial', label: 'Movimiento radial del eje', half: true },
+      { type: 'auto', id: 'recepAxial', label: 'Criterio del juego axial' },
+      { type: 'heading', label: 'Aceite' },
+      { type: 'multi', k: 'recep.aceite', label: 'Aceite', options: ACEITE, sm: true },
+      { type: 'check', k: 'recep.muestra', label: 'Muestra de aceite tomada' },
+      { type: 'textarea', k: 'recep.obs', label: 'Observaciones de recepción', rows: 2, opt: true },
+      { type: 'heading', label: 'Fotos' },
+      { type: 'slot', id: 'recepFotos' }
+    ]
+  },
+  {
+    id: 'desarme', title: 'Desarme', heading: 'Desarme e inspección',
+    items: [
+      { type: 'date', k: 'desarme.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'desarme.resp', label: 'Responsable', half: true },
+      { type: 'check', k: 'desarme.marcas', label: 'Marcas de posición hechas antes de separar', help: 'Con foto abajo.' },
+      { type: 'heading', label: 'Componentes' },
+      { type: 'slot', id: 'desarme' },
+      { type: 'textarea', k: 'desarme.obs', label: 'Observaciones del desarme', rows: 2, opt: true, placeholder: 'Dificultades, piezas trabadas, extractores usados…' },
+      { type: 'heading', label: 'Fotos del desarme' },
+      { type: 'slot', id: 'desFotos' }
+    ]
+  },
+  {
     id: 'eje', title: 'Eje', heading: 'Levantamiento del eje',
     items: [{ type: 'slot', id: 'eje' }]
   },
@@ -172,6 +214,8 @@ const form = {
       participantes: [], instrumentos: [],
       bomba: { tipo: 'ch', sintomas: [], acc: {} },
       sitio: { op: { obs: [] }, pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: {}, fotos: [] },
+      recep: { estado: [], aceite: [], fotos: [] },
+      desarme: { comp: [], fotos: [] },
       eje: { est: [], fotos: [] },
       med: {},
       causas: [], causaObs: '', recomendaciones: '', estadoFinal: '', obs: ''
@@ -186,6 +230,8 @@ const form = {
     if (!d.eje || typeof d.eje !== 'object') { d.eje = { est: [], fotos: [] }; ch = true; }
     if (!d.med || typeof d.med !== 'object') { d.med = {}; ch = true; }
     if (!d.sitio || typeof d.sitio !== 'object') { d.sitio = { op: { obs: [] }, pc: { b: ['', '', '', ''], m: ['', '', '', ''] }, ten: {}, alin: {}, fotos: [] }; ch = true; }
+    if (!d.recep || typeof d.recep !== 'object') { d.recep = { estado: [], aceite: [], fotos: [] }; ch = true; }
+    if (!d.desarme || typeof d.desarme !== 'object') { d.desarme = { comp: [], fotos: [] }; ch = true; }
     return ch;
   },
 
@@ -199,8 +245,10 @@ const form = {
     const e = ejeStats(d, s);
     const m = medStats(d, s);
     const si = sitioStats(d, s);
-    const fuera = e.out + m.out + (si.aplica ? si.out : 0);
-    const partes = [`Perfil ${corto(perfilInforme(d, s))}`, e.n && `${e.n} estaciones`, m.n && `${m.n} mediciones`].filter(Boolean).join(' · ');
+    const rc = recepStats(d, s);
+    const ds = desStats(d);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0);
+    const partes = [`Perfil ${corto(perfilInforme(d, s))}`, ds.n && `${ds.n} componentes`, e.n && `${e.n} estaciones`, m.n && `${m.n} mediciones`].filter(Boolean).join(' · ');
     return `${esc(partes)}${fuera ? ` <span class="pill lv2">${fuera} fuera de criterio</span>` : ''}`;
   },
 
@@ -221,17 +269,28 @@ const form = {
     const e = ejeStats(d, s);
     const m = medStats(d, s);
     const si = sitioStats(d, s);
+    const rc = recepStats(d, s);
+    const ds = desStats(d);
     const p = perfilDe(perfilInforme(d, s));
-    const fuera = e.out + m.out + (si.aplica ? si.out : 0);
+    const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0);
     const strip = [
       { l: 'Perfil', v: corto(p.v) },
+      { l: 'Reempl.', v: ds.n ? ds.reemplazar : '–', cls: ds.reemplazar ? 'lv2' : '' },
       { l: 'Eje', v: e.n ? `${e.n} est.` : '–', cls: e.out ? 'lv2' : '' },
       { l: 'Medic.', v: m.n || '–' },
-      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || (si.aplica && si.n) ? 'lv0' : '' }
+      { l: 'Fuera', v: fuera, cls: fuera ? 'lv2' : e.n || m.n || rc.ax !== null || (si.aplica && si.n) ? 'lv0' : '' }
     ];
-    const autos = { perfilNormas: `${esc(p.normas)}. Precarga los criterios; el manual del fabricante siempre manda.` };
+    const axTxt = rc.ax === null
+      ? (rc.cAx ? `${esc(critTxt(rc.cAx, null, s))}${rc.cAx.fuente ? ` · ${esc(rc.cAx.fuente)}` : ''}` : 'Sin criterio en este perfil')
+      : `<span class="${rc.rAx === false ? 'warn-t' : rc.rAx ? 'ok-t' : ''}">${esc(fmtLen(rc.ax, s))} ${resTxt(rc.rAx)}</span> · ${rc.cAx ? `${esc(critTxt(rc.cAx, null, s))}${rc.cAx.fuente ? ` (${esc(rc.cAx.fuente)})` : ''}` : 'sin criterio'}`;
+    const autos = {
+      perfilNormas: `${esc(p.normas)}. Precarga los criterios; el manual del fabricante siempre manda.`,
+      recepAxial: `<span class="auto-txt">${axTxt}<small>Mismo criterio que «Juego axial del rotor» en Mediciones.</small></span>`
+    };
     const warnSecs = new Set();
     if (e.out) warnSecs.add('eje');
+    if (rc.out) warnSecs.add('recepcion');
+    if (ds.reemplazar || ds.danado) warnSecs.add('desarme');
     if (si.aplica && si.out) warnSecs.add('sitio');
     if (m.out || m.outDej) warnSecs.add('mediciones');
     const doneSecs = new Set();
@@ -239,6 +298,8 @@ const form = {
     if ((d.participantes || []).length) doneSecs.add('equipo');
     if (d.bomba && d.bomba.tipo && (d.bomba.servicio || d.bomba.fabricante)) doneSecs.add('bomba');
     if (si.aplica && si.n) doneSecs.add('sitio');
+    if (d.recep && d.recep.conjunto && d.recep.gira && rc.okReq === rc.nReq) doneSecs.add('recepcion');
+    if (ds.n && ds.insp === ds.n) doneSecs.add('desarme');
     if (e.n) doneSecs.add('eje');
     if (m.n) doneSecs.add('mediciones');
     if (d.estadoFinal) doneSecs.add('cierre');
@@ -257,6 +318,16 @@ const form = {
       case 'sitioFotos': return slotFotos(el, ctx, {
         lista: () => { const S = ctx.d.sitio || (ctx.d.sitio = {}); if (!Array.isArray(S.fotos)) S.fotos = []; return S.fotos; },
         cap: 'Antes de desmontar', boton: 'Foto del conjunto', ayuda: 'Conjunto, acople, bridas, base y placa. Escribe la leyenda bajo cada foto.'
+      });
+      case 'recepFotos': return slotFotosReq(el, ctx, {
+        lista: () => { const R = ctx.d.recep || (ctx.d.recep = {}); if (!Array.isArray(R.fotos)) R.fotos = []; return R.fotos; },
+        req: () => fotosRecepReq(getSettings()),
+        ayuda: 'Toca cada cuadro para tomar la foto pedida. La lista se cambia en ⚙.'
+      });
+      case 'desarme': return slotDesarme(el, ctx);
+      case 'desFotos': return slotFotos(el, ctx, {
+        lista: () => { const D = ctx.d.desarme || (ctx.d.desarme = {}); if (!Array.isArray(D.fotos)) D.fotos = []; return D.fotos; },
+        cap: 'Marcas de posición', boton: 'Foto de las marcas / del desarme', ayuda: 'Marcas de posición (match marks) y vistas generales. Las fotos de cada componente van en su ficha.'
       });
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);

@@ -1,6 +1,6 @@
 // Mantenimiento de bombas · PDF (registro interno, A4; estándar §4 y propuesta §4).
-// Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Levantamiento del eje, Mediciones y Cierre;
-// las demás fases (recepción, desarme, END, reparación, pruebas, montaje, arranque) se suman al programarlas.
+// Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones
+// y Cierre; las demás fases (END, reparación, pruebas, montaje, arranque) se suman al programarlas.
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fechaVE } from '../../util.js';
 import { desdeMm } from '../../unidades.js';
@@ -9,10 +9,22 @@ import { calVencida } from '../../equipo.js';
 import { ejeGeom } from './eje.js';
 import { fotosInforme } from './fotos.js';
 import {
-  ejeStats, medStats, sitioStats, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst, PATAS, ALIN_FILAS
+  ejeStats, medStats, sitioStats, recepStats, desStats, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
+  PATAS, ALIN_FILAS, esRodamiento
 } from './calc.js';
 
 const v = (x, suf = '') => (x === null || x === undefined || x === '' ? '—' : `${x}${suf}`);
+const estCell = (e) => {
+  const i = e === 'Bueno' ? 0 : e === 'Dañado' ? 1 : e === 'Reemplazar' ? 2 : -1;
+  return i < 0 ? { t: e || 'Pendiente', color: e ? TEXTO : GRIS } : { t: e, color: LV_TXT[i], fill: LV_FILL[i], bold: i > 0 };
+};
+/** «F-3, F-4» o «F-3 a F-7» con los números del anexo. */
+function refsTxt(arr, nums) {
+  const ns = (arr || []).map((f) => nums.get(f.id)).filter(Boolean).sort((a, b) => a - b);
+  if (!ns.length) return '';
+  const seguidos = ns.every((x, i) => i === 0 || x === ns[i - 1] + 1);
+  return ns.length > 2 && seguidos ? `F-${ns[0]} a F-${ns[ns.length - 1]}` : ns.map((x) => `F-${x}`).join(', ');
+}
 const resCell = (r) => (r === true ? { t: 'OK', color: LV_TXT[0], fill: LV_FILL[0], bold: true, align: 'center' } : r === false ? { t: 'X', color: LV_TXT[2], fill: LV_FILL[2], bold: true, align: 'center' } : { t: '', align: 'center' });
 
 /** Longitud en mm y en pulgadas (milésimas o decimales, según Ajustes). */
@@ -74,6 +86,17 @@ export async function generarPdfInforme(d, s, rec) {
   const eje = ejeStats(d, s);
   const med = medStats(d, s);
   const sit = sitioStats(d, s);
+  const rc = recepStats(d, s);
+  const ds = desStats(d);
+  const A0 = d.alcance || {};
+  // Fotos del anexo (numeradas F-1…) antes de las tablas, para citarlas
+  const fotos = fotosInforme(d).filter((x) => x.fase !== 'Sitio' || A0.desmonta)
+    .map((x, i) => {
+      let cap = String(x.f.cap || '').trim();
+      if (x.sub && cap.startsWith(x.sub)) cap = cap.slice(x.sub.length).replace(/^[\s·:,-]+/, '');
+      return { f: x.f, n: i + 1, cap: [x.fase, x.sub, cap || (x.sub ? '' : x.fase === 'Eje' ? 'Levantamiento del eje' : 'Sin leyenda')].filter(Boolean).join(' · ') };
+    });
+  const nums = new Map(fotos.map((x) => [x.f.id, x.n]));
   const k = await crear({
     titulo: 'REGISTRO INTERNO — MANTENIMIENTO DE BOMBA',
     sub: [d.tag, B.servicio, d.cliente].filter(Boolean).join(' · '),
@@ -168,6 +191,48 @@ export async function generarPdfInforme(d, s, rec) {
     if (S.obs) k.kv([['Observaciones', S.obs]], 1, { lw: 26, wrap: [1] });
   }
 
+  /* Recepción en taller */
+  const R = d.recep || {};
+  const hayRecep = rc.n || R.obs || (R.estado || []).length || (R.aceite || []).length;
+  k.h4(`${n++}. RECEPCIÓN EN TALLER${rc.out ? ' · juego axial fuera de criterio' : ''}`, 30);
+  if (hayRecep) {
+    k.kv([
+      ['Fecha', [fechaVE(R.fecha), R.hora].filter(Boolean).join(' ') || '—'], ['Entregó', v(R.entrego)], ['Transporte', v(R.transporte)],
+      ['Conjunto', v(R.conjunto)], ['Gira libre', [R.gira, R.ruido && 'con ruido'].filter(Boolean).join(', ') || '—'], ['Muestra aceite', R.muestra ? 'Tomada' : 'No']
+    ], 3, { lw: 21 });
+    const fr = refsTxt(R.fotos, nums);
+    k.kv([
+      ['Estado', [(R.estado || []).join(', '), R.faltantes].filter(Boolean).join('. ') || '—'],
+      ['Aceite', (R.aceite || []).join(', ') || '—'],
+      ['Fotos', fr ? `${fr} (${rc.okReq} de ${rc.nReq} obligatorias${rc.okReq < rc.nReq ? '; faltan ' + rc.req.filter((x) => !x.ok).map((x) => x.l.toLowerCase()).join(', ') : ''})` : `Sin fotos (0 de ${rc.nReq} obligatorias)`]
+    ], 1, { lw: 21, wrap: [1] });
+    const filasR = [];
+    if (rc.ax !== null) filasR.push(['Juego axial del eje', { t: dos(rc.ax, s), align: 'right' }, resCell(rc.rAx), rc.cAx ? critTxt(rc.cAx, null, s, { mm: true }) : 'Sin criterio', (rc.cAx && rc.cAx.fuente) || '—']);
+    if (rc.rad !== null) filasR.push(['Movimiento radial del eje', { t: dos(rc.rad, s), align: 'right' }, resCell(null), 'Referencia', 'Comparar con el dejado']);
+    if (filasR.length) k.table([{ t: 'Tal como llega', w: 46 }, { t: 'Encontrado', w: 44, align: 'right' }, { t: '', w: 7 }, { t: 'Criterio (mm)', w: 33 }, { t: 'Fuente', w: 56 }], filasR, { fs: 6.8, wrap: [3, 4] });
+    if (R.obs) k.kv([['Observaciones', R.obs]], 1, { lw: 26, wrap: [1] });
+  } else k.texto('Sin datos de recepción.');
+
+  /* Desarme e inspección visual */
+  const Dz = d.desarme || {};
+  k.h4(`${n++}. DESARME E INSPECCIÓN VISUAL${ds.reemplazar ? ` · ${ds.reemplazar} para reemplazar` : ''}`, 30);
+  const fm = refsTxt(Dz.fotos, nums);
+  if (ds.n || Dz.fecha || Dz.resp || Dz.marcas || fm) {
+    k.kv([['Fecha', v(fechaVE(Dz.fecha) || '')], ['Responsable', v(Dz.resp)], ['Marcas de posición', `${Dz.marcas ? 'Sí' : 'No'}${fm ? ' · ' + fm : ''}`]], 3, { lw: 24 });
+  }
+  if (ds.n) {
+    k.table([{ t: 'Componente', w: 40 }, { t: 'Estado', w: 22 }, { t: 'Daño / ubicación', w: 54 }, { t: 'Observación', w: 52 }, { t: 'Fotos', w: 18 }],
+      ds.comp.map((c) => [
+        { t: c.nombre || '—', bold: c.estado === 'Reemplazar' },
+        estCell(c.estado),
+        [(c.danos || []).join(', '), esRodamiento(c.nombre) && c.marca ? `encontrado ${c.marca}` : '', c.ubic].filter(Boolean).join(' · ') || '—',
+        c.obs || '',
+        refsTxt(c.fotos, nums)
+      ]), { fs: 6.8, wrap: [0, 2, 3, 4] });
+    k.nota(`${ds.n} componentes: ${ds.bueno} bueno(s), ${ds.normal} con desgaste normal, ${ds.danado} dañado(s), ${ds.reemplazar} para reemplazar${ds.n - ds.insp ? `, ${ds.n - ds.insp} sin revisar` : ''}. Rodamientos: modo de daño y designación encontrada.`);
+  } else k.texto('Sin fichas de componentes.');
+  if (Dz.obs) k.kv([['Observaciones', Dz.obs]], 1, { lw: 26, wrap: [1] });
+
   /* Eje */
   if (eje.n) {
     k.h4(`${n++}. LEVANTAMIENTO DEL EJE${eje.out ? ` · ${eje.out} estación(es) fuera de criterio` : ''}`, 60);
@@ -227,13 +292,12 @@ export async function generarPdfInforme(d, s, rec) {
   /* Normas y criterios */
   k.h4(`${n++}. NORMAS Y CRITERIOS USADOS`);
   const fSitio = A.desmonta ? [sit.rPC !== null && sit.cPC && sit.cPC.fuente, sit.rTen !== null && sit.cTen && sit.cTen.fuente, sit.rAlin !== null && sit.tol && sit.tol.fuente] : [];
+  if (rc.rAx !== null && rc.cAx && rc.cAx.fuente) fSitio.push(rc.cAx.fuente);
   const fuentes = [...new Set([...fSitio.filter(Boolean), ...med.rows.filter((r) => r.c && r.c.fuente && (r.enc.v !== null || r.dej.v !== null)).map((r) => r.c.fuente), ...eje.rows.map((r) => r.st.crit && r.st.crit.fuente).filter(Boolean)])];
   k.texto(`Perfil ${perfil.l}: ${perfil.normas}. El valor del manual del fabricante manda cuando existe (filas marcadas «Fabricante»).`);
   if (fuentes.length) k.texto('Fuentes de los criterios aplicados: ' + fuentes.join('; ') + '.');
 
   /* Anexo fotográfico */
-  const fotos = fotosInforme(d).filter((x) => x.fase !== 'Sitio' || A.desmonta)
-    .map((x, i) => ({ f: x.f, n: i + 1, cap: `${x.fase} · ${x.f.cap || (x.fase === 'Eje' ? 'Levantamiento del eje' : 'Sin leyenda')}` }));
   if (fotos.length) {
     const bw = (W - 4) / 2;
     const imgs = [];

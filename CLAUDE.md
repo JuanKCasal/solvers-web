@@ -92,6 +92,7 @@ jsPDF en `vendor/`; PWA con `sw.js` de alcance `/formularios/`; datos solo en el
 Especificación en `docs/formularios/`. Formularios: Inspección Acueducto (`js/forms/acueducto/`) y Mantenimiento de bombas
 (`js/forms/bomba/`, en construcción por fases). Comunes: `js/equipo.js` (paso Equipo), `js/pdfkit.js` (encabezado, tablas y pie del PDF).
 Fases condicionales: la sección declara `when(d)` y `na: { text, k, label }` (aviso «no aplica» con botón que marca la casilla `k` de General).
+Fotos por fase: `forms/bomba/fotos.js` (`slotFotos` con leyenda, `slotFotosReq` para fotos obligatorias, `fotosInforme` arma el anexo).
 
 - Astro la copia tal cual; no usa `href()`/`route()` ni `src/i18n` (es una app aparte, solo en español) y no entra al sitemap
   (`robots.txt` → `Disallow: /formularios/`, `noindex`).

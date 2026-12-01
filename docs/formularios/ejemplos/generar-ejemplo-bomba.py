@@ -1,6 +1,6 @@
 # Genera docs/formularios/ejemplos/informe-ejemplo-bomba.json: un informe de ejemplo de «Mantenimiento de bombas»
 # (MB-EJEMPLO-001, bomba OH2 P-2101A con eje doblado, anillo delantero gastado, rodamiento LA dañado, desalineada y con
-# tensión en la brida de descarga; datos inventados
+# tensión en la brida de descarga; con recepción (6 de 8 fotos) y desarme con 22 fichas; datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
@@ -29,11 +29,12 @@ def foto(texto, w=1600, h=900, color=(0, 27, 80)):
     dr.text((40, 22), 'FOTO DE EJEMPLO', font=fuente(48), fill=(255, 255, 255))
     # eje escalonado esquemático
     x = 120
+    cy = int(h * 0.58)
     for ancho, alto in ((180, 150), (110, 200), (30, 230), (330, 215), (70, 200), (150, 190), (260, 175), (170, 150), (70, 110)):
-        dr.rectangle([x, 520 - alto // 2, x + ancho, 520 + alto // 2], outline=(0, 27, 80), width=5, fill=(207, 220, 242))
+        dr.rectangle([x, cy - alto // 2, x + ancho, cy + alto // 2], outline=(0, 27, 80), width=5, fill=(207, 220, 242))
         x += ancho
-    dr.line([60, 520, w - 60, 520], fill=(93, 104, 120), width=2)
-    dr.text((120, 720), texto, font=fuente(44), fill=(20, 32, 46))
+    dr.line([60, cy, w - 60, cy], fill=(93, 104, 120), width=2)
+    dr.text((120, int(h * 0.8)), texto, font=fuente(44), fill=(20, 32, 46))
     buf = io.BytesIO()
     im.save(buf, 'JPEG', quality=72)
     return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode(), w, h
@@ -58,6 +59,43 @@ for i, cap in enumerate(['Conjunto antes de desmontar']):
     fid = f'ejemplo-bomba-sitio-{i + 1}'
     fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': data}
     fotos_sitio.append({'id': fid, 'w': w, 'h': h, 'cap': cap})
+
+fotos_recep = []
+for i, req in enumerate(['Frente', 'Atrás', 'Lado izquierdo', 'Lado derecho', 'Placa', 'Bridas']):
+    d, w, h = foto(f'Recepción · {req}', w=1200, h=675, color=(46, 139, 62))
+    fid = f'ejemplo-bomba-recep-{i + 1}'
+    fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': d}
+    fotos_recep.append({'id': fid, 'w': w, 'h': h, 'cap': req, 'req': req})
+
+
+def foto_comp(clave, cap):
+    d, w, h = foto(cap, w=1200, h=675, color=(123, 63, 160))
+    fid = f'ejemplo-bomba-des-{clave}'
+    fotos[fid] = {'rec': REC_ID, 'w': w, 'h': h, 'data': d}
+    return {'id': fid, 'w': w, 'h': h, 'cap': cap}
+
+
+fotos_des = [foto_comp('marcas', 'Marcas de posición')]
+ESTADOS = {
+    'Carcasa / voluta': ('Dañado', ['Erosión'], 'Lengüeta de la voluta', 'Se repara con soldadura y esmerilado (ejemplo).', []),
+    'Impulsor': ('Desgaste normal', ['Erosión'], 'Entrada de álabes', '', [('imp', 'Impulsor · entrada de álabes')]),
+    'Anillo de carcasa delantero': ('Reemplazar', ['Rozamiento'], '360°', 'Rozamiento por eje doblado (ejemplo).', []),
+    'Anillo de carcasa trasero': ('Reemplazar', ['Desgaste'], 'Parejo', '', []),
+    'Eje': ('Reemplazar', ['Deformación'], 'Zona de sello', 'Ver levantamiento del eje.', []),
+    'Sello mecánico / empaquetadura': ('Dañado', ['Fisura'], 'Cara de carbón', 'Cara de carbón astillada (ejemplo).', []),
+    'Rodamiento LA': ('Reemplazar', ['Desconchado', 'Contaminación'], 'Pista exterior, zona de carga', 'Aceite con partículas (ejemplo).',
+                      [('rodla1', 'Rodamiento LA · pista exterior'), ('rodla2', 'Rodamiento LA · jaula')]),
+}
+COMP = ['Carcasa / voluta', 'Tapa de la carcasa', 'Impulsor', 'Anillo de carcasa delantero', 'Anillo de carcasa trasero',
+        'Anillo del impulsor delantero', 'Anillo del impulsor trasero', 'Eje', 'Camisa del eje', 'Tuerca del impulsor', 'Chavetas',
+        'Sello mecánico / empaquetadura', 'Buje de garganta', 'Rodamiento LA', 'Rodamiento LOA', 'Caja de rodamientos',
+        'Sellos de aceite / laberintos', 'Deflectores', 'Anillo de aceite', 'Acople', 'Juntas', 'Pernos y espárragos']
+comp = []
+for i, n in enumerate(COMP):
+    e, danos, ubic, obs, fs = ESTADOS.get(n, ('Bueno', [], '', '', []))
+    comp.append({'id': f'ej-comp-{i + 1}', 'nombre': n, 'estado': e, 'danos': danos,
+                 'marca': '7310 BECBM · marca de ejemplo' if n == 'Rodamiento LA' else ('6310-C3 · marca de ejemplo' if n == 'Rodamiento LOA' else ''),
+                 'ubic': ubic, 'obs': obs, 'fotos': [foto_comp(c, cap) for c, cap in fs]})
 
 data = {
     'DATA_V': 1,
@@ -99,6 +137,17 @@ data = {
         'obs': 'Calza de 0,10 mm suelta bajo la pata P3 del motor (ejemplo).',
         'fotos': fotos_sitio
     },
+    'recep': {
+        'fecha': '2026-11-11', 'hora': '08:10', 'entrego': 'Chofer del cliente (ejemplo)', 'transporte': 'Camión 350',
+        'conjunto': 'Bomba sola', 'estado': ['Bridas tapadas', 'Placa presente'], 'faltantes': '',
+        'gira': 'Con dificultad', 'ruido': True, 'axial': '0,22', 'radial': '0,06',
+        'aceite': ['Oscuro', 'Partículas metálicas'], 'muestra': True,
+        'obs': 'Llegó con el acople montado (ejemplo).', 'fotos': fotos_recep
+    },
+    'desarme': {
+        'fecha': '2026-11-11', 'resp': 'Mecánico Ejemplo', 'marcas': True, 'comp': comp,
+        'obs': 'Tuerca del impulsor trabada; se usó calor localizado (ejemplo).', 'fotos': fotos_des
+    },
     'eje': {
         'material': 'AISI 4140', 'longitud': '584', 'apoyo': 'Bloques en V', 'rosca': 'M30×2 izquierda',
         'fotos': fotos_eje,
@@ -136,7 +185,7 @@ data = {
 }
 
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.4.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.5.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:

@@ -2,6 +2,43 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 16 (01-dic-2026): Formularios SOLVERS v1.5.0 — Recepción y Desarme de Bombas
+
+**Hecho (sesión 16, en juankpc; Juan decidió seguir sin las respuestas de su papá):** pasos **Recepción** (5.º) y **Desarme** (6.º)
+del formulario Mantenimiento de bombas, app **v1.5.0** (`sw.js` con `desarme.js` en `ASSETS`, `config.js`). Pasos: General · Equipo ·
+Bomba · Sitio · Recepción · Desarme · Eje · Mediciones · Cierre.
+- **Recepción** (`schema.js`, `d.recep`): fecha y hora, entregó, transporte, conjunto recibido (bomba sola / con motor / con motor y
+  base / solo rotor), estado (bridas tapadas, placa, faltan piezas…), faltantes, ¿gira libre? y ruido, **juego axial y movimiento
+  radial tal como llega** (el axial usa el criterio «Juego axial del rotor» del perfil y suma en «Fuera»; el radial es referencia),
+  aceite y muestra, observaciones y **fotos obligatorias** (`slotFotosReq` en `fotos.js`: un cuadro por foto pedida, contador
+  «n de 8», fotos extra con leyenda; lista en ⚙ `fotosRecep`: frente, atrás, lados, placa, bridas, zona de sello, acople). Solo avisa.
+- **Desarme** (`desarme.js`, `d.desarme`): fecha, responsable, marcas de posición (casilla + fotos del desarme) y **una ficha por
+  componente** (estado Bueno / Desgaste normal / Dañado / Reemplazar, tipo de daño; si el nombre dice «rodamiento»: modo de daño y
+  marca/designación encontrada; ubicación, fotos, observación). «Cargar los N componentes» desde la lista del tipo de bomba (⚙
+  `compCh` 22, `compVt` 16, `compSum` 14), agregar/renombrar/quitar, «Marcar pendientes como Bueno». Las fotos de la hoja se
+  guardan al tocar Guardar (al cancelar se borran las nuevas; `slotFotos` admite `diferir`).
+- Franja: nueva cifra «Reempl.»; Desarme con aviso si hay Dañado/Reemplazar; listo cuando todas las fichas tienen estado.
+- PDF: secciones «Recepción en taller» y «Desarme e inspección visual» (tabla por componente con estado coloreado y referencias
+  F-n al anexo) antes del eje; anexo por fase (Sitio, Recepción, Desarme por componente, Eje); fuente del axial en «Normas».
+- Ejemplo regenerado (`informe-ejemplo-bomba.json`, 874 KB, 13 fotos): recepción con 6 de 8 fotos y axial 0,22 ✖; desarme con
+  22 fichas (4 reemplazar, 2 dañados) y fotos del impulsor y del rodamiento LA.
+- Verificado (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; pasos, franja y aviso; criterio del
+  axial al instante (0,10 ✔ / 0,22 ✖); hoja del rodamiento; editar, agregar y quitar componente; informe nuevo con «Cargar los 22»;
+  foto obligatoria tomada (0→1 de 8); foto en hoja cancelada se borra de IndexedDB y guardada persiste tras recargar; informe de
+  la v1.4.0 restaurado migra sin errores; PDF de 6 págs. revisado; axe WCAG A/AA 0 violaciones (Recepción, Desarme, hoja, ⚙);
+  sin scroll horizontal; sin errores de consola; `npm run build` limpio (dist/formularios 43 archivos).
+
+**Siguiente paso exacto (sesión 17):**
+1. Juan hace `git push` (desde juankpc), abre la app en el teléfono (debe decir v1.5.0; si no, Ajustes → Buscar actualización),
+   restaura `informe-ejemplo-bomba.json` (reemplaza el ejemplo anterior por tener el mismo id) y lo revisa con su papá.
+2. Programar **END** (si `alcance.end`: método PT/MT/UT, zona, resultado, indicaciones, fotos y reportes) y **Diagnóstico** (lista
+   armada sola con lo ✖ de sitio/recepción/eje/mediciones y las fichas Dañado/Reemplazar; trabajo por componente: reparar /
+   reemplazar / reacondicionar / dejar igual), según la maqueta y la propuesta §3.7 y §3.9. Luego: Reparación/repuestos/balanceo,
+   Pruebas, Montaje y alineación («dejado», reutilizar `sitio.js`), Puesta en marcha e Historial por TAG.
+3. Decisiones de esta sesión sin el papá (cambiables en ⚙ o en `calc.js`): 8 fotos obligatorias de recepción (solo avisan); listas
+   de componentes por tipo (las de la propuesta §3.4); radial «tal como llega» sin criterio; el axial de recepción no llena el de
+   Mediciones (son lecturas distintas). Siguen abiertas las de las sesiones 15 (punto 3), 14 (punto 3) y 11 (punto 4).
+
 ## Sesión 15 (01-dic-2026): Formularios SOLVERS v1.4.0 — paso «Sitio y desmontaje» de Bombas
 
 **Trabajo en dos PC (desde la sesión 15):** Juan clonó el repo en una segunda PC (**juankpc**, `C:\dev\solvers-web`) además de
@@ -465,3 +502,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-11-30 | 13 | «Restaurar respaldo» suma; informe de ejemplo de Acueducto para importar. |
 | 2026-11-30 | 14 | Formularios v1.3.0: Mantenimiento de bombas (General, Equipo, Bomba, Eje con dibujo a escala, Mediciones encontrado/dejado con criterios por perfil, Cierre y PDF), ejemplo importable, actualización forzada de la app. |
 | 2026-12-01 | 15 | Segunda PC (juankpc) con el repo clonado. Formularios v1.4.0: paso Sitio y desmontaje de Bombas (lecturas operando, pata coja, tensión de tuberías, alineación encontrada con tolerancias por rpm, base, fotos con leyenda), fases condicionales genéricas, PDF y ejemplo actualizados. |
+| 2026-12-01 | 16 | Formularios v1.5.0: pasos Recepción (tal como llega, juego axial con criterio, aceite, fotos obligatorias) y Desarme (fichas por componente con estado, daño, rodamientos, fotos) de Bombas; PDF y ejemplo actualizados. |
