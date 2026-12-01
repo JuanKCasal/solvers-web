@@ -2,7 +2,8 @@
 # (MB-EJEMPLO-001, bomba OH2 P-2101A con eje doblado, anillo delantero gastado, rodamiento LA dañado, desalineada y con
 # tensión en la brida de descarga; con recepción (6 de 8 fotos), desarme con 22 fichas, 3 ensayos END (MT del eje
 # rechazable), diagnóstico con un trabajo por componente (uno sin decidir) y reparación y ensamble (7 de 8 trabajos hechos,
-# un reemplazo sin repuesto, balanceo en dos planos con reporte, torques, sello y lubricación); datos inventados
+# un reemplazo sin repuesto, balanceo en dos planos con reporte, torques, sello y lubricación) y pruebas en taller
+# (hidrostática 30 bar sin fugas por la voluta soldada y banco de 60 min con temperaturas); datos inventados
 # como los de la maqueta). Se restaura en el teléfono con «Ajustes y respaldo → Restaurar respaldo»: SUMA el informe
 # y sus fotos; no trae «settings», así que no toca ajustes, personas, instrumentos, listas ni contadores.
 # Uso: python generar-ejemplo-bomba.py  (requiere Pillow). Gemelo de generar-ejemplo-acueducto.py.
@@ -259,6 +260,21 @@ data = {
         'obs': 'Falta mecanizar la camisa del alojamiento LA antes de cerrar la caja de rodamientos (ejemplo).',
         'fotos': [foto_rep('rotor', 'Rotor armado'), foto_rep('fin', 'Bomba terminada y pintada')]
     },
+    'prue': {
+        'fecha': '2026-11-24', 'resp': 'Supervisor Ejemplo', 'presU': 'bar',
+        'hid': {'si': True, 'mawp': '20', 'prueba': '30', 'dur': '30', 'temp': '28', 'fluido': 'Agua',
+                'lect': ['30,0', '30,0', '30,0', '29,9', '29,9', '29,9', '29,9'], 'res': 'Sin fugas'},
+        'giro': {'tipo': 'Banco', 'rpm': '1780', 'dur': '60', 'amb': '31', 'pSuc': '0,5', 'pDes': '8,9', 'caudal': '115', 'corr': '41',
+                 'fuga': 'Sin fuga visible', 'obs': [],
+                 'temps': [{'id': 'ej-tt-1', 'min': '0', 'la': '31', 'loa': '31', 'ac': '31'},
+                           {'id': 'ej-tt-2', 'min': '15', 'la': '48', 'loa': '44', 'ac': '45'},
+                           {'id': 'ej-tt-3', 'min': '30', 'la': '56', 'loa': '51', 'ac': '53'},
+                           {'id': 'ej-tt-4', 'min': '45', 'la': '59', 'loa': '53', 'ac': '56'},
+                           {'id': 'ej-tt-5', 'min': '60', 'la': '60', 'loa': '53', 'ac': '57'}],
+                 'res': 'Aceptada'},
+        'obs': 'Banco del taller con motor de 30 kW; válvula de descarga estrangulada al 95 % del caudal nominal (ejemplo).',
+        'fotos': [foto_rep('man0', 'Manómetro a los 0 min · 30,0 bar', (80, 80, 80)), foto_rep('man30', 'Manómetro a los 30 min · 29,9 bar', (80, 80, 80))]
+    },
     'causas': ['Desalineación', 'Tensión de tuberías'],
     'causaObs': 'Alineación encontrada fuera de tolerancia y tensión en la brida de descarga (ejemplo).',
     'recomendaciones': 'Corregir soportes de la tubería de descarga. Tener en almacén un juego de anillos y rodamientos (ejemplo).',
@@ -267,7 +283,7 @@ data = {
 }
 
 rec = {'id': REC_ID, 'form': 'bomba', 'v': 1, 'created': AHORA, 'updated': AHORA, 'status': 'borrador', 'section': 0, 'data': data}
-out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.7.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+out = {'app': 'formularios-solvers', 'tipo': 'informe', 'version': '1.8.0', 'exported': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
        'records': [rec], 'fotos': fotos}
 dest = os.path.join(AQUI, 'informe-ejemplo-bomba.json')
 with open(dest, 'w', encoding='utf-8') as f:

@@ -697,6 +697,93 @@ export function repStats(d, s) {
   };
 }
 
+/* ---------------------------- Pruebas en taller (propuesta §3.11) ---------------------------- */
+// d.prue = { fecha, resp, presU: 'bar'|'psi',
+//   hid: { si, mawp, prueba, dur, fluido, temp, lect[] (cada 5 min desde 0), res, fuga, secado, secadoComo },
+//   giro: { tipo, rpm, dur, amb, pSuc, pDes, caudal, corr, fuga, obs[], temps: [{ id, min, la, loa, ac }], res },
+//   obs, fotos[] }
+
+export const UNID_PRES = ['bar', 'psi'];
+export const FLUIDOS_HID = ['Agua', 'Agua con inhibidor', 'Aceite'];
+export const RES_HID = ['Sin fugas', 'Con fugas'];
+export const TIPOS_GIRO = ['No se hizo', 'Giro', 'Banco'];
+export const FUGA_SELLO = ['Sin fuga visible', 'Goteo', 'Fuga'];
+export const OBS_GIRO = ['Ruido anormal', 'Vibración perceptible', 'Roce', 'Calentamiento', 'Fuga de aceite'];
+export const RES_GIRO = ['Aceptada', 'Con observaciones', 'No aceptada'];
+export const HID_FACTOR = 1.5;
+export const HID_MIN = 30;
+export const HID_PASO = 5;
+export const FUENTE_HID = 'API 610: 1,5 × presión máxima de trabajo, mínimo 30 min, sin fugas';
+export const T_MAX = 82;
+export const T_SUBE = 40;
+export const FUENTE_TEMP = 'API 610 (prueba mecánica): aceite < 82 °C y elevación ≤ 40 °C sobre el ambiente';
+/** Piezas que contienen presión: si se sueldan, API 610 pide la prueba hidrostática. */
+export const PIEZA_PRESION = /carcasa|voluta|taz[oó]n|columna|cabezal/i;
+export const COLS_T = [{ k: 'la', l: 'LA' }, { k: 'loa', l: 'LOA' }, { k: 'ac', l: 'Aceite' }];
+
+/** N° de lecturas de la hidrostática (cada 5 min, de 0 a la duración; 30 min si está vacía, hasta 120). */
+export function hidLectN(dur) {
+  const m = Math.min(Math.max(num(dur) || HID_MIN, HID_PASO), 120);
+  return Math.floor(m / HID_PASO) + 1;
+}
+
+/** Evalúa una temperatura (°C) con el criterio de API 610 y la del ambiente (si se anotó). */
+export function evalTemp(t, amb) {
+  if (t === null) return null;
+  return t < T_MAX && (amb === null || t - amb <= T_SUBE);
+}
+
+/** Datos del paso: hidrostática (criterios de presión y duración, lecturas, caída) y giro o banco (temperaturas). */
+export function prueStats(d, s) {
+  const P = d.prue || {};
+  const H = P.hid || {};
+  const G = P.giro || {};
+  const aplica = !!(d.alcance && d.alcance.pruebas);
+  const sold = repStats(d, s).items.filter((it) => PIEZA_PRESION.test(String(it.nombre || '')) && it.proc.includes('Soldadura y mecanizado')).map((it) => it.nombre);
+  const hid = { si: !!H.si, mawp: num(H.mawp), prueba: num(H.prueba), dur: num(H.dur), req: null, rP: null, rDur: null, res: H.res || '' };
+  if (hid.mawp !== null) hid.req = hid.mawp * HID_FACTOR;
+  if (hid.req !== null && hid.prueba !== null) hid.rP = hid.prueba >= hid.req - 1e-9;
+  if (hid.dur !== null) hid.rDur = hid.dur >= HID_MIN - 1e-9;
+  const L = Array.isArray(H.lect) ? H.lect : [];
+  hid.lect = Array.from({ length: hidLectN(H.dur) }, (_, i) => ({ min: i * HID_PASO, v: num(L[i]) }));
+  const vs = hid.lect.map((x) => x.v).filter((x) => x !== null);
+  hid.nLect = vs.length;
+  hid.min = vs.length ? Math.min(...vs) : null;
+  hid.max = vs.length ? Math.max(...vs) : null;
+  hid.caida = vs.length >= 2 ? vs[0] - vs[vs.length - 1] : null;
+  hid.rRes = hid.res ? hid.res === RES_HID[0] : null;
+  hid.out = hid.si && (hid.rP === false || hid.rDur === false || hid.rRes === false);
+
+  const tipo = G.tipo || '';
+  const hecho = !!tipo && tipo !== TIPOS_GIRO[0];
+  const amb = num(G.amb);
+  const temps = (Array.isArray(G.temps) ? G.temps : []).filter((r) => r && r.id).map((r) => {
+    const v = {};
+    const res = {};
+    COLS_T.forEach((c) => { v[c.k] = num(r[c.k]); res[c.k] = evalTemp(v[c.k], amb); });
+    return { r, min: num(r.min), v, res };
+  });
+  const todas = temps.flatMap((t) => COLS_T.map((c) => t.v[c.k])).filter((x) => x !== null);
+  const rs = temps.flatMap((t) => COLS_T.map((c) => t.res[c.k])).filter((x) => x !== null);
+  const giro = {
+    tipo, hecho, banco: tipo === 'Banco', amb, temps, n: todas.length,
+    tMax: todas.length ? Math.max(...todas) : null,
+    rT: rs.length ? !rs.includes(false) : null,
+    res: G.res || '', fuga: G.fuga || ''
+  };
+  // Estabilización: variación entre las dos últimas lecturas (la mayor de las columnas)
+  const conMin = temps.filter((t) => t.min !== null && COLS_T.some((c) => t.v[c.k] !== null));
+  if (conMin.length >= 2) {
+    const [a, b] = conMin.slice(-2);
+    const dif = COLS_T.map((c) => (a.v[c.k] !== null && b.v[c.k] !== null ? Math.abs(b.v[c.k] - a.v[c.k]) : null)).filter((x) => x !== null);
+    giro.estab = dif.length ? { dT: Math.max(...dif), dt: b.min - a.min } : null;
+  } else giro.estab = null;
+  giro.out = hecho && (giro.rT === false || giro.res === RES_GIRO[2] || giro.fuga === FUGA_SELLO[2]);
+
+  const listo = aplica && (hid.si || hecho) && (!hid.si || !!hid.res) && !!tipo && (!hecho || !!giro.res);
+  return { aplica, u: P.presU || 'bar', sold, hid, giro, out: aplica && (hid.out || giro.out), listo };
+}
+
 /* ---------------------------- Textos ---------------------------- */
 
 const esLong = (m) => !m || (m.kind !== 'num' && m.kind !== 'fases');

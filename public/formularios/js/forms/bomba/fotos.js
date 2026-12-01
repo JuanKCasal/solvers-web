@@ -114,5 +114,6 @@ export function fotosInforme(d) {
   ((d.end && d.end.ens) || []).forEach((e) => add(e.fotos, 'END', [e.pieza, e.metodo].filter(Boolean).join(' ') || 'Ensayo'));
   if (d.rep && d.rep.bal && d.rep.bal.si) add(d.rep.bal.fotos, 'Balanceo');
   add(d.rep && d.rep.fotos, 'Ensamble');
+  add(d.prue && d.prue.fotos, 'Pruebas');
   return out;
 }

@@ -1,6 +1,6 @@
 // Mantenimiento de bombas · PDF (A4; estándar §4 y propuesta §4).
 // Esta versión cubre General, Equipo, Bomba, Sitio y desmontaje, Recepción, Desarme, Levantamiento del eje, Mediciones,
-// END, Diagnóstico, Reparación y ensamble y Cierre; las demás fases (pruebas, montaje, arranque) se suman al programarlas.
+// END, Diagnóstico, Reparación y ensamble, Pruebas en taller y Cierre; montaje y arranque se suman al programarlas.
 import { fotoParaPdf } from '../../photos.js';
 import { num, fmt, fechaVE } from '../../util.js';
 import { desdeMm } from '../../unidades.js';
@@ -10,8 +10,8 @@ import { calVencida } from '../../equipo.js';
 import { ejeGeom } from './eje.js';
 import { fotosInforme } from './fotos.js';
 import {
-  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, accionCls, FUENTE_BAL, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
-  PATAS, ALIN_FILAS, esRodamiento
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, accionCls, FUENTE_BAL, perfilDe, perfilInforme, tipoTxt, funcionDe, critTxt, mmTxt, critTirEst,
+  PATAS, ALIN_FILAS, esRodamiento, COLS_T, RES_HID, RES_GIRO, FUGA_SELLO, FUENTE_HID, FUENTE_TEMP, HID_MIN
 } from './calc.js';
 
 const v = (x, suf = '') => (x === null || x === undefined || x === '' ? '—' : `${x}${suf}`);
@@ -93,7 +93,7 @@ export async function generarPdfInforme(d, s, rec) {
   const dg = diagStats(d, s);
   const A0 = d.alcance || {};
   // Fotos del anexo (numeradas F-1…) antes de las tablas, para citarlas
-  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end))
+  const fotos = fotosInforme(d).filter((x) => (x.fase !== 'Sitio' || A0.desmonta) && (x.fase !== 'END' || A0.end) && (x.fase !== 'Pruebas' || A0.pruebas))
     .map((x, i) => {
       let cap = String(x.f.cap || '').trim();
       if (x.sub && cap.startsWith(x.sub)) cap = cap.slice(x.sub.length).replace(/^[\s·:,-]+/, '');
@@ -391,6 +391,74 @@ export async function generarPdfInforme(d, s, rec) {
   const extra = [['Preservación', (Rp.pres || []).join(', ')], ['Observaciones', Rp.obs]].filter((x) => x[1]);
   if (extra.length) k.kv(extra, 1, { lw: 26, wrap: [1] });
 
+  /* Pruebas en taller */
+  const pr = prueStats(d, s);
+  if (A.pruebas) {
+    const Pr = d.prue || {};
+    const H = Pr.hid || {};
+    const G = Pr.giro || {};
+    const u = pr.u;
+    const f1 = (x) => (x === null || x === undefined ? '—' : fmt(x, 1));
+    k.h4(`${n++}. PRUEBAS EN TALLER`, 30);
+    if (Pr.fecha || Pr.resp) k.kv([['Fecha', v(fechaVE(Pr.fecha) || '')], ['Responsable', v(Pr.resp)]], 2, { lw: 21 });
+    const h = pr.hid;
+    if (h.si) {
+      const resH = h.res ? lvC(h.rRes ? 0 : 2, h.res) : { t: 'Pendiente', color: GRIS };
+      k.table([{ t: 'Prueba hidrostática', w: 52 }, { t: 'Valor', w: 50 }, { t: 'Criterio', w: 64 }, { t: '', w: 20 }], [
+        ['Presión máx. de trabajo', h.mawp === null ? '—' : `${f1(h.mawp)} ${u}`, '', ''],
+        ['Presión de prueba', h.prueba === null ? '—' : `${f1(h.prueba)} ${u}`, h.req === null ? '1,5 × presión máx. de trabajo' : `≥ ${f1(h.req)} ${u} (1,5 ×)`, resCell(h.rP)],
+        ['Duración', h.dur === null ? '—' : `${fmt(h.dur, 0)} min`, `≥ ${HID_MIN} min`, resCell(h.rDur)],
+        ['Fluido', [H.fluido, num(H.temp) !== null && `${fmt(num(H.temp), 0)} °C`].filter(Boolean).join(' a ') || '—', '', ''],
+        ['Resultado', resH, RES_HID[0], resCell(h.rRes)]
+      ], { fs: 6.8, wrap: [1, 2] });
+      const lect = h.lect.filter((x) => x.v !== null);
+      if (lect.length) {
+        const POR = 13;
+        const cw = (W - 22) / POR;
+        for (let i = 0; i < h.lect.length; i += POR) {
+          const tr = h.lect.slice(i, i + POR);
+          k.table([{ t: 'min', w: 22 }, ...tr.map((x) => ({ t: String(x.min), w: cw, align: 'right' }))],
+            [[{ t: u, bold: true }, ...tr.map((x) => (x.v === null ? '—' : f1(x.v)))]], { fs: 6.8 });
+        }
+      }
+      const notasH = [
+        h.nLect >= 2 && `Caída de presión ${f1(h.caida)} ${u} (primera − última lectura)`,
+        h.rRes === false && H.fuga && `Fuga: ${H.fuga}`,
+        d.perfil === 'jet' && (H.secado ? `Secado completo${H.secadoComo ? ' (' + H.secadoComo + ')' : ''}` : 'Secado después de la prueba: no registrado')
+      ].filter(Boolean);
+      k.nota(`${FUENTE_HID}.${notasH.length ? ' ' + notasH.join('. ') + '.' : ''}`);
+    } else k.texto(`Prueba hidrostática: no se hizo.${pr.sold.length ? ` Atención: se soldó ${pr.sold.join(', ')}; API 610 pide la prueba hidrostática.` : ''}`);
+    const g = pr.giro;
+    if (g.hecho) {
+      const ops = [['Prueba', g.tipo], ['rpm', num(G.rpm) === null ? '—' : fmt(num(G.rpm), 0)], ['Duración', num(G.dur) === null ? '—' : `${fmt(num(G.dur), 0)} min`],
+        ['T. ambiente', g.amb === null ? '—' : `${f1(g.amb)} °C`]];
+      if (g.banco) ops.push(['P. succión', num(G.pSuc) === null ? '—' : `${f1(num(G.pSuc))} ${u}`], ['P. descarga', num(G.pDes) === null ? '—' : `${f1(num(G.pDes))} ${u}`],
+        ['Caudal', num(G.caudal) === null ? '—' : `${f1(num(G.caudal))} m3/h`], ['Corriente', num(G.corr) === null ? '—' : `${f1(num(G.corr))} A`]);
+      k.kv(ops, ops.length > 4 ? 4 : 2, { lw: 21 });
+      if (g.temps.length) {
+        const tc = (t, c) => {
+          const x = t.v[c.k];
+          if (x === null) return { t: '—', align: 'right' };
+          const r = t.res[c.k];
+          return r === false ? { t: f1(x), color: LV_TXT[2], fill: LV_FILL[2], bold: true, align: 'right' } : { t: f1(x), align: 'right' };
+        };
+        k.table([{ t: 'min', w: 22, align: 'right' }, ...COLS_T.map((c) => ({ t: `${c.l === 'Aceite' ? 'Aceite' : 'Cojinete ' + c.l} (°C)`, w: 46, align: 'right' })), { t: '', w: 26 }],
+          g.temps.map((t) => [t.min === null ? '—' : fmt(t.min, 0), ...COLS_T.map((c) => tc(t, c)),
+            resCell(COLS_T.some((c) => t.res[c.k] === false) ? false : COLS_T.some((c) => t.res[c.k] === true) ? true : null)]), { fs: 6.8 });
+        k.nota(`${FUENTE_TEMP} (se aplica a todas las lecturas).${g.estab ? ` Últimas dos lecturas: variación ${f1(g.estab.dT)} °C en ${fmt(g.estab.dt, 0)} min.` : ''}`);
+      }
+      const fugaC = g.fuga ? lvC(g.fuga === FUGA_SELLO[0] ? 0 : g.fuga === FUGA_SELLO[1] ? 1 : 2, g.fuga, g.fuga !== FUGA_SELLO[0]) : { t: '—' };
+      const resC = g.res ? lvC(g.res === RES_GIRO[0] ? 0 : g.res === RES_GIRO[1] ? 1 : 2, g.res) : { t: 'Pendiente', color: GRIS };
+      k.table([{ t: '', w: 26 }, { t: '', w: 67 }, { t: '', w: 26 }, { t: '', w: 67 }], [[
+        { t: 'Sello', fill: CAB, color: AZUL, bold: true }, fugaC, { t: 'Resultado', fill: CAB, color: AZUL, bold: true }, resC
+      ]], { head: false, fs: 7.4, rh: 5.4 });
+      if ((G.obs || []).length) k.kv([['Observado', G.obs.join(', ')]], 1, { lw: 26, wrap: [1] });
+    } else k.texto(`Prueba de giro o de banco: ${g.tipo ? 'no se hizo (sin banco).' : 'sin registrar.'}`);
+    const fp = refsTxt(Pr.fotos, nums);
+    const extraP = [['Observaciones', Pr.obs], ['Fotos', fp]].filter((x) => x[1]);
+    if (extraP.length) k.kv(extraP, 1, { lw: 26, wrap: [1] });
+  }
+
   /* Cierre */
   k.h4(`${n++}. CIERRE`);
   k.kv([['Causa probable', (d.causas || []).join(', ') || '—'], ['Estado final', v(d.estadoFinal)], ['Justificación', v(d.causaObs)], ['Recomendaciones', v(d.recomendaciones)], ['Observaciones', v(d.obs)]], 1, { lw: 26, wrap: [1] });
@@ -399,6 +467,8 @@ export async function generarPdfInforme(d, s, rec) {
   k.h4(`${n++}. NORMAS Y CRITERIOS USADOS`);
   const fSitio = A.desmonta ? [sit.rPC !== null && sit.cPC && sit.cPC.fuente, sit.rTen !== null && sit.cTen && sit.cTen.fuente, sit.rAlin !== null && sit.tol && sit.tol.fuente] : [];
   if (rc.rAx !== null && rc.cAx && rc.cAx.fuente) fSitio.push(rc.cAx.fuente);
+  if (A.pruebas && pr.hid.si) fSitio.push(FUENTE_HID);
+  if (A.pruebas && pr.giro.hecho && pr.giro.n) fSitio.push(FUENTE_TEMP);
   const fuentes = [...new Set([...fSitio.filter(Boolean), ...med.rows.filter((r) => r.c && r.c.fuente && (r.enc.v !== null || r.dej.v !== null)).map((r) => r.c.fuente), ...eje.rows.map((r) => r.st.crit && r.st.crit.fuente).filter(Boolean)])];
   k.texto(`Perfil ${perfil.l}: ${perfil.normas}. El valor del manual del fabricante manda cuando existe (filas marcadas «Fabricante»).`);
   if (fuentes.length) k.texto('Fuentes de los criterios aplicados: ' + fuentes.join('; ') + '.');

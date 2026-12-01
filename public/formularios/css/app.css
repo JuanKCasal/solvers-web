@@ -557,3 +557,10 @@ details.fab .grid { margin-top: 8px; }
 .tq-r .seg { margin: 0; }
 .rd-l { margin: 0 0 8px; padding-left: 18px; font-size: .82rem; color: var(--oscuro); }
 .rd-b { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Pruebas en taller: lecturas de la hidrostática y temperaturas en el tiempo */
+.foot4.hl { margin: 4px 0 4px; }
+.tt { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.tt-h, .tt-r { display: grid; grid-template-columns: 58px repeat(3, minmax(0, 1fr)) 44px; gap: 6px; align-items: center; }
+.tt-h span { font-size: .74rem; font-weight: 700; color: var(--suave); text-align: center; }
+.tt-r input { min-height: 44px; padding: 6px 4px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; min-width: 0; }
+.tt-r input.x { border-color: var(--lv2); background: var(--lv2-bg); color: #a12a1e; font-weight: 800; }

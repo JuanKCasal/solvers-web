@@ -9,7 +9,9 @@
 // sola con lo fuera de criterio y las fichas dañadas; trabajo por componente).
 // v1.7.0 (sesión 18): Reparación y ensamble (trabajos del Diagnóstico con lo hecho, repuestos, balanceo con el desbalance
 // admisible ISO 21940-11, medidas «dejado», rodamientos montados, torques, sello o empaquetadura, lubricación, giro final).
-// Pendiente: Pruebas, Montaje, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
+// v1.8.0 (sesión 19): Pruebas en taller (si alcance.pruebas): hidrostática con el criterio de API 610 (1,5 × presión
+// máxima de trabajo, 30 min, sin fugas) y lecturas cada 5 min; giro o banco con temperaturas en el tiempo.
+// Pendiente: Montaje y alineación, Puesta en marcha e Historial por TAG (ver HANDOFF.md).
 import { getSettings } from '../../storage.js';
 import { fotosDeInforme, blobToDataURL } from '../../photos.js';
 import { toast } from '../../ui.js';
@@ -19,9 +21,10 @@ import { esc, num, fmt, todayISO, fechaVE, nombreInforme, shareOrDownload, downl
 import { icon } from '../../ui.js';
 import {
   DATA_V, TIPOS, PERFILES, perfilDe, perfilInforme, SINTOMAS, TRABAJOS, CAUSAS, ESTADO_FINAL, ROLES_BOMBA, TIPOS_INSTR_BOMBA,
-  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, fotosRecepReq, critTxt, resTxt,
+  ejeStats, medStats, sitioStats, recepStats, desStats, endStats, diagStats, repStats, prueStats, fotosRecepReq, critTxt, resTxt,
   OBS_OPERANDO, CONJUNTOS, ESTADO_LLEGADA, GIRO_LIBRE, ACEITE,
-  GRADOS_BAL, PIEZAS_BAL, PLANOS_BAL, METODOS_ROD, UNID_TORQUE, LUBRICANTE, VG, GIRO_FINAL, PRESERVACION, FUENTE_BAL
+  GRADOS_BAL, PIEZAS_BAL, PLANOS_BAL, METODOS_ROD, UNID_TORQUE, LUBRICANTE, VG, GIRO_FINAL, PRESERVACION, FUENTE_BAL,
+  UNID_PRES, FLUIDOS_HID, RES_HID, TIPOS_GIRO, FUGA_SELLO, OBS_GIRO, RES_GIRO, HID_FACTOR, HID_MIN, FUENTE_HID
 } from './calc.js';
 import { settingsBomba } from './ajustes.js';
 import { slotEje } from './eje.js';
@@ -32,6 +35,7 @@ import { slotDesarme } from './desarme.js';
 import { slotEnd } from './end.js';
 import { slotDiag } from './diag.js';
 import { slotRep, slotRptos, slotTorq, slotRepDej, repBase } from './rep.js';
+import { slotHidLect, slotTemps, prueBase } from './pruebas.js';
 import { fmtLen } from '../../unidades.js';
 import { generarPdfInforme } from './pdf.js';
 
@@ -41,6 +45,11 @@ const R = (d) => d.rep || {};
 const balOn = (d) => !!(R(d).bal && R(d).bal.si);
 const empaq = (d) => (d.bomba || {}).sello === 'Empaquetadura';
 const lub = (d, t) => (R(d).lub || {}).tipo === t;
+const PR = (d) => d.prue || {};
+const hidOn = (d) => !!(PR(d).hid && PR(d).hid.si);
+const giroOn = (d) => { const t = (PR(d).giro || {}).tipo; return !!t && t !== TIPOS_GIRO[0]; };
+const bancoOn = (d) => (PR(d).giro || {}).tipo === 'Banco';
+const PU = { unitK: 'prue.presU', unit: 'bar' };
 const conTemp = (k) => (d) => { const m = (R(d)[k] || {}).metodo; return m === 'Calentador de inducción' || m === 'Baño de aceite'; };
 
 const sections = [
@@ -61,7 +70,7 @@ const sections = [
       { type: 'heading', label: 'Perfil normativo' },
       { type: 'seg', k: 'perfil', label: 'Criterios de aceptación', options: PERFILES.map((p) => ({ v: p.v, l: p.l.replace(' (petróleo)', '') })) },
       { type: 'auto', id: 'perfilNormas', label: 'Normas del perfil' },
-      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio y «Ensayos no destructivos» el paso END; recepción, desarme, diagnóstico y reparación van siempre. Pruebas, montaje y arranque se programan en las próximas versiones.' },
+      { type: 'heading', label: 'Alcance', help: 'Encienden las fases del informe. «Solvers desmonta» enciende el paso Sitio y «Ensayos no destructivos» el paso END y «Pruebas en taller» el paso Pruebas; recepción, desarme, diagnóstico y reparación van siempre. Montaje y arranque se programan en las próximas versiones.' },
       { type: 'check', k: 'alcance.desmonta', label: 'Solvers desmonta en sitio' },
       { type: 'check', k: 'alcance.monta', label: 'Solvers monta en sitio' },
       { type: 'check', k: 'alcance.alineacion', label: 'Alineación y arranque (garantía)' },
@@ -298,6 +307,58 @@ const sections = [
     ]
   },
   {
+    id: 'pruebas', title: 'Pruebas', heading: 'Pruebas en taller',
+    when: (d) => !!(d.alcance && d.alcance.pruebas),
+    na: { text: 'Este paso aplica solo si se hacen pruebas en taller (se marca en «General», Alcance).', k: 'alcance.pruebas', label: 'Pruebas en taller' },
+    items: [
+      { type: 'date', k: 'prue.fecha', label: 'Fecha', half: true },
+      { type: 'text', k: 'prue.resp', label: 'Responsable', half: true },
+      { type: 'seg', k: 'prue.presU', label: 'Unidad de presión', options: UNID_PRES, help: 'Solo cambia la etiqueta: escribe las presiones en la unidad elegida.' },
+      { type: 'heading', label: 'Prueba hidrostática', help: 'Se hace si se soldó una pieza que contiene presión (carcasa, voluta, tazones, columna…).' },
+      { type: 'auto', id: 'hidSold', label: 'Soldaduras en piezas a presión' },
+      { type: 'check', k: 'prue.hid.si', label: 'Se hizo la prueba hidrostática' },
+      ...si(hidOn, [
+        { type: 'number', k: 'prue.hid.mawp', label: 'Presión máx. de trabajo', ...PU, half: true },
+        { type: 'number', k: 'prue.hid.prueba', label: 'Presión de prueba', ...PU, half: true },
+        { type: 'number', k: 'prue.hid.dur', label: 'Duración', unit: 'min', int: true, half: true },
+        { type: 'number', k: 'prue.hid.temp', label: 'Temperatura del fluido', unit: '°C', half: true, opt: true },
+        { type: 'auto', id: 'hidCrit', label: `Criterio (${HID_FACTOR.toLocaleString('es')} × presión máx. · ${HID_MIN} min)` },
+        { type: 'chips', k: 'prue.hid.fluido', label: 'Fluido', options: FLUIDOS_HID, otro: true, sm: true },
+        { type: 'slot', id: 'hidLect' },
+        { type: 'seg', k: 'prue.hid.res', label: 'Resultado', options: RES_HID }
+      ]),
+      ...si((d) => hidOn(d) && PR(d).hid.res === RES_HID[1], [
+        { type: 'text', k: 'prue.hid.fuga', label: 'Dónde fugó y qué se hizo', placeholder: 'Junta de la tapa; se cambió y se repitió la prueba…' }
+      ]),
+      ...si((d) => hidOn(d) && d.perfil === 'jet', [
+        { type: 'check', k: 'prue.hid.secado', label: 'Secado completo después de la prueba (Jet A-1)' },
+        { type: 'text', k: 'prue.hid.secadoComo', label: 'Cómo se secó', placeholder: 'Aire seco, horno…' }
+      ]),
+      { type: 'heading', label: 'Prueba de giro o de banco', help: 'Giro: la bomba girando sin carga hidráulica. Banco: con agua, presión y caudal. Hasta que se estabilicen las temperaturas.' },
+      { type: 'seg', k: 'prue.giro.tipo', label: 'Prueba', options: [{ v: 'No se hizo', l: 'No se hizo (sin banco)' }, 'Giro', 'Banco'] },
+      ...si(giroOn, [
+        { type: 'number', k: 'prue.giro.rpm', label: 'rpm', int: true, third: true },
+        { type: 'number', k: 'prue.giro.dur', label: 'Duración', unit: 'min', int: true, third: true },
+        { type: 'number', k: 'prue.giro.amb', label: 'T. ambiente', unit: '°C', third: true }
+      ]),
+      ...si(bancoOn, [
+        { type: 'number', k: 'prue.giro.pSuc', label: 'P. succión', ...PU, half: true },
+        { type: 'number', k: 'prue.giro.pDes', label: 'P. descarga', ...PU, half: true },
+        { type: 'number', k: 'prue.giro.caudal', label: 'Caudal', unit: 'm³/h', half: true, opt: true },
+        { type: 'number', k: 'prue.giro.corr', label: 'Corriente', unit: 'A', half: true, opt: true }
+      ]),
+      ...si(giroOn, [
+        { type: 'slot', id: 'temps' },
+        { type: 'seg', k: 'prue.giro.fuga', label: 'Sello / empaquetadura', options: FUGA_SELLO, help: 'Con empaquetadura, un goteo es normal.' },
+        { type: 'multi', k: 'prue.giro.obs', label: 'Observado', options: OBS_GIRO, sm: true },
+        { type: 'seg', k: 'prue.giro.res', label: 'Resultado', options: RES_GIRO }
+      ]),
+      { type: 'textarea', k: 'prue.obs', label: 'Observaciones', rows: 2, opt: true, placeholder: 'Banco usado, motor del taller, ajustes hechos durante la prueba…' },
+      { type: 'heading', label: 'Fotos de las pruebas' },
+      { type: 'slot', id: 'prueFotos' }
+    ]
+  },
+  {
     id: 'cierre', title: 'Cierre',
     items: [
       { type: 'multi', k: 'causas', label: 'Causa probable de la falla', options: CAUSAS, sm: true },
@@ -324,6 +385,17 @@ function balTxt(d, rp) {
   const g = (x) => fmt(x, x < 100 ? 1 : 0);
   const res = b.r.map((r, i) => (r === null ? '' : ` · plano ${i + 1} <span class="${r ? 'ok-t' : 'warn-t'}">${r ? '✔' : '✖'}</span>`)).join('');
   return `<span class="auto-txt">${b.planos === 2 ? `${g(b.admPl)} g·mm por plano (total ${g(b.adm)})` : `${g(b.adm)} g·mm`}${res}<small>${esc(FUENTE_BAL)}, a ${esc(fmt(rpm, 0))} rpm.${b.planos === 2 ? ' Reparto en partes iguales (rotor simétrico); el reporte del taller manda.' : ''}</small></span>`;
+}
+
+/** Texto del criterio de la hidrostática: presión mínima de prueba y duración, con ✔/✖. */
+function hidTxt(pr) {
+  const h = pr.hid;
+  if (!h.si) return '';
+  const u = esc(pr.u);
+  const ok = (r) => (r === null ? '' : ` <span class="${r ? 'ok-t' : 'warn-t'}">${r ? '✔' : '✖'}</span>`);
+  const pres = h.req === null ? 'Anota la presión máx. de trabajo' : `Prueba ≥ ${esc(fmt(h.req, 1))} ${u}${ok(h.rP)}`;
+  const dur = `${h.dur === null ? `Mínimo ${HID_MIN} min` : `${esc(fmt(h.dur, 0))} min`}${ok(h.rDur)}`;
+  return `<span class="auto-txt">${pres} · ${dur}<small>${esc(FUENTE_HID)}.</small></span>`;
 }
 
 const corto = (p) => perfilDe(p).l.replace(' (petróleo)', '');
@@ -360,6 +432,7 @@ const form = {
       end: { ens: [] },
       diag: { trab: {}, extra: [] },
       rep: { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] },
+      prue: { presU: 'bar', hid: { lect: [] }, giro: { obs: [], temps: [] }, fotos: [] },
       eje: { est: [], fotos: [] },
       med: {},
       causas: [], causaObs: '', recomendaciones: '', estadoFinal: '', obs: ''
@@ -379,6 +452,7 @@ const form = {
     if (!d.end || typeof d.end !== 'object') { d.end = { ens: [] }; ch = true; }
     if (!d.diag || typeof d.diag !== 'object') { d.diag = { trab: {}, extra: [] }; ch = true; }
     if (!d.rep || typeof d.rep !== 'object') { d.rep = { trab: {}, rptos: [], bal: { fotos: [] }, torq: [], torqU: 'N·m', pres: [], fotos: [] }; ch = true; }
+    if (!d.prue || typeof d.prue !== 'object') { prueBase(d); ch = true; }
     return ch;
   },
 
@@ -422,6 +496,7 @@ const form = {
     const en = endStats(d);
     const dg = diagStats(d, s);
     const rp = repStats(d, s);
+    const pr = prueStats(d, s);
     const p = perfilDe(perfilInforme(d, s));
     const fuera = e.out + m.out + rc.out + (si.aplica ? si.out : 0) + (en.aplica ? en.rech : 0);
     const strip = [
@@ -437,7 +512,11 @@ const form = {
     const autos = {
       perfilNormas: `${esc(p.normas)}. Precarga los criterios; el manual del fabricante siempre manda.`,
       recepAxial: `<span class="auto-txt">${axTxt}<small>Mismo criterio que «Juego axial del rotor» en Mediciones.</small></span>`,
-      balAdm: balTxt(d, rp)
+      balAdm: balTxt(d, rp),
+      hidSold: pr.sold.length
+        ? `<span class="auto-txt warn-t">${esc(pr.sold.join(', '))} con soldadura<small>Reparación: API 610 pide la prueba hidrostática.</small></span>`
+        : '<span class="auto-txt">Ninguna en la Reparación<small>Igual se puede hacer si el cliente la pide.</small></span>',
+      hidCrit: hidTxt(pr)
     };
     const warnSecs = new Set();
     if (e.out) warnSecs.add('eje');
@@ -447,6 +526,7 @@ const form = {
     if (m.out || m.outDej) warnSecs.add('mediciones');
     if (en.aplica && en.rech) warnSecs.add('end');
     if (rp.bal.out || rp.giroMal) warnSecs.add('rep');
+    if (pr.out || (pr.aplica && pr.sold.length && !pr.hid.si)) warnSecs.add('pruebas');
     const doneSecs = new Set();
     if (d.numero && d.cliente && d.tag) doneSecs.add('general');
     if ((d.participantes || []).length) doneSecs.add('equipo');
@@ -459,6 +539,7 @@ const form = {
     if (en.aplica && en.n && en.conRes === en.n) doneSecs.add('end');
     if (dg.n ? dg.pend === 0 : !!(d.diag && (d.diag.just || d.diag.fecha))) doneSecs.add('diag');
     if (rp.pend === 0 && rp.giro) doneSecs.add('rep');
+    if (pr.listo) doneSecs.add('pruebas');
     if (d.estadoFinal) doneSecs.add('cierre');
     return { strip, autos, warnSecs, doneSecs };
   },
@@ -499,6 +580,12 @@ const form = {
       case 'repFotos': return slotFotos(el, ctx, {
         lista: () => repBase(ctx.d).fotos,
         cap: 'Ensamble', boton: 'Foto del ensamble', ayuda: 'Reparaciones hechas, rotor armado, sello instalado, bomba terminada y pintada.'
+      });
+      case 'hidLect': return slotHidLect(el, ctx);
+      case 'temps': return slotTemps(el, ctx);
+      case 'prueFotos': return slotFotos(el, ctx, {
+        lista: () => prueBase(ctx.d).fotos,
+        cap: 'Pruebas', boton: 'Foto de la prueba', ayuda: 'Manómetro al inicio y al final de la hidrostática, bomba en el banco, termómetro, reporte.'
       });
       case 'eje': return slotEje(el, ctx);
       case 'mediciones': return slotMediciones(el, ctx);

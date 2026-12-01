@@ -6,6 +6,7 @@
 // len = longitud que se escribe en la unidad principal y se guarda en mm (big: medida grande, pulgadas con decimales).
 // multi = botones de opción múltiple (guarda un arreglo). check = casilla (guarda true/false).
 // Las claves admiten puntos («gases.o2»).
+// number con unitK: la unidad mostrada es el valor de otro campo (unit es la de respaldo).
 // when (cualquier campo): (d) => boolean; si da false el campo se oculta (app.js llama applyWhen en cada cambio).
 
 import { esc, getPath, setPath, nowHM } from './util.js';
@@ -39,7 +40,8 @@ const R = {
   },
   number(f, d) {
     const mode = f.int ? 'numeric' : 'decimal';
-    const unit = f.unit ? `<span class="unit">${esc(f.unit)}</span>` : '';
+    const unit = f.unitK ? `<span class="unit" data-unitk="${esc(f.unitK)}">${esc(getPath(d, f.unitK) || f.unit || '')}</span>`
+      : f.unit ? `<span class="unit">${esc(f.unit)}</span>` : '';
     return wrap(f, `<div class="inp-unit"><input id="${fid(f.k)}" type="text" inputmode="${mode}" data-k="${esc(f.k)}" data-num="1" value="${val(d, f.k)}" placeholder="${esc(f.placeholder || '')}" enterkeyhint="next">${unit}</div>`);
   },
   len(f, d) {
@@ -107,6 +109,11 @@ export function applyWhen(root, d) {
   root.querySelectorAll('[data-cw]').forEach((el) => {
     const fn = WHEN.get(el.dataset.cw);
     if (fn) el.hidden = !fn(d);
+  });
+  // Unidad que depende de otro campo (number con unitK, p. ej. bar / psi)
+  root.querySelectorAll('[data-unitk]').forEach((el) => {
+    const u = getPath(d, el.dataset.unitk);
+    if (u && el.textContent !== u) el.textContent = u;
   });
 }
 

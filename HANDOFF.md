@@ -2,6 +2,52 @@
 
 Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo, qué sigue, qué falta saber).
 
+## Sesión 19 (01-dic-2026): Formularios SOLVERS v1.8.0 — Pruebas en taller de Bombas
+
+**Hecho (sesión 19, en juankpc):** paso **Pruebas** (12.º, condicional: solo si `alcance.pruebas`, con aviso «no aplica»;
+propuesta §3.11) del formulario Mantenimiento de bombas, app **v1.8.0** (`pruebas.js` nuevo en `ASSETS`). Pasos: General ·
+Equipo · Bomba · Sitio · Recepción · Desarme · Eje · Mediciones · END · Diagnóstico · Reparación · Pruebas · Cierre.
+- **Datos:** `d.prue = { fecha, resp, presU, hid: {...}, giro: {...}, obs, fotos[] }`; `prueStats` en `calc.js`; `migrate()`
+  crea `d.prue` en informes viejos (sin subir `DATA_V`).
+- **Unidad de presión** del paso: bar / psi (`prue.presU`, solo cambia la etiqueta). **Motor:** un `number` con `unitK` muestra
+  como unidad el valor de otro campo (`applyWhen` la actualiza en cada cambio); sirve a cualquier formulario.
+- **Hidrostática:** aviso automático si en la Reparación se soldó una pieza a presión (`PIEZA_PRESION`: carcasa, voluta, tazón,
+  columna, cabezal; si no se hace la prueba, el paso queda marcado). Presión máx. de trabajo, presión de prueba, duración,
+  temperatura y fluido; criterio **API 610: ≥ 1,5 × presión máx. de trabajo, ≥ 30 min, sin fugas** con ✔/✖; **lecturas cada
+  5 min** de 0 a la duración (`slotHidLect`, 30 min si está vacía, hasta 120) con mínimo, máximo y caída (primera − última);
+  lectura < 98 % de la presión de prueba en rojo; resultado Sin fugas / Con fugas (+ «dónde fugó»); con perfil Jet A-1,
+  secado completo y cómo se secó.
+- **Giro o banco:** No se hizo (sin banco) / Giro / Banco; rpm, duración, temperatura ambiente; con Banco además P. succión,
+  P. descarga, caudal y corriente; **temperaturas en el tiempo** (`slotTemps`: min, cojinete LA, LOA y aceite; «+ Lectura»
+  suma 15 min) evaluadas con **API 610 (prueba mecánica): < 82 °C y ≤ 40 °C sobre el ambiente** (se aplica a todas las
+  lecturas) y la variación entre las dos últimas (estabilización, sin veredicto); sello Sin fuga visible / Goteo / Fuga;
+  observado; resultado Aceptada / Con observaciones / No aceptada. Fotos de las pruebas (fase «Pruebas» del anexo).
+- Paso marcado si: presión o duración ✖, «Con fugas», temperatura ✖, fuga del sello, «No aceptada», o soldadura sin
+  hidrostática. Listo: se hizo al menos una prueba y cada una tiene resultado.
+- PDF: sección «Pruebas en taller» después de Reparación (tabla de la hidrostática con criterio, lecturas en filas de 13,
+  caída; datos del banco; tabla de temperaturas con las fuera en rojo; sello y resultado coloreados; observaciones y F-n);
+  si no se hizo la hidrostática y hubo soldadura, lo advierte. Las fuentes de API 610 entran en «Normas y criterios».
+- Ejemplo regenerado (`informe-ejemplo-bomba.json`, 1,26 MB, 19 fotos): hidrostática 20 → 30 bar, 30 min, 7 lecturas
+  (caída 0,1 bar), sin fugas; banco 60 min con 5 lecturas (máx. 60 °C, ambiente 31 °C), sin fuga, aceptada; 2 fotos del manómetro.
+- Verificado (Playwright Pixel 7 e iPhone 13, `service_workers='block'`): restaurar el ejemplo; criterio ✔ y ✖ (prueba 25 bar);
+  bar → psi cambia las unidades; duración 45 min → 10 lecturas; lectura de 90 °C en rojo y paso marcado; persiste al recargar;
+  informe viejo sin `d.prue` migra y genera PDF (con la advertencia de soldadura); informe nuevo con «no aplica» → botón →
+  hidrostática y Giro (sin campos de banco); PDF revisado; axe WCAG A/AA 0 violaciones; sin scroll horizontal ni errores de
+  consola; `npm run build` limpio en la nube (dist/formularios 47 archivos). En **juankpc**, el `node_modules` que ve el puente
+  Linux está incompleto (falta `shiki`); el build de Windows no se probó.
+- Ojo: restaurar un respaldo con un informe del mismo id que ya se editó en el teléfono conserva el más reciente (por diseño).
+
+**Siguiente paso exacto (sesión 20):**
+1. Juan hace `git push`, abre la app (debe decir v1.8.0; si no, Ajustes → Buscar actualización), restaura
+   `informe-ejemplo-bomba.json` (si ya tenía el ejemplo editado, borrarlo antes) y revisa Pruebas (idealmente con su papá).
+2. Programar **Montaje y alineación** (§3.12, si `alcance.monta` / `alcance.alineacion`: pata coja, tensión de tuberías y
+   alineación «dejado» reutilizando `sitio.js`/`sitioStats`, base y lechada, torque de anclaje, guarda, sentido de giro del
+   motor desacoplado). Luego Puesta en marcha (§3.13) e Historial por TAG (§3.15).
+3. Decisiones de esta sesión sin el papá (cambiables en `calc.js`/`schema.js`): unidad bar/psi solo de etiqueta; criterio de
+   temperatura de aceite aplicado también a los cojinetes; lecturas de la hidrostática cada 5 min fijas; lectura < 98 % de la
+   presión de prueba en rojo; «+ Lectura» de temperaturas cada 15 min. Siguen abiertas las de las sesiones 18, 17, 16, 15, 14
+   (punto 3) y 11 (punto 4).
+
 ## Sesión 18 (01-dic-2026): Formularios SOLVERS v1.7.0 — Reparación y ensamble de Bombas
 
 **Hecho (sesión 18, en juankpc):** paso **Reparación** (11.º, «Reparación y ensamble», propuesta §3.10 en un solo paso por
@@ -599,3 +645,4 @@ desde Squarespace Domains — confirmar dónde está):
 | 2026-12-01 | 16 | Formularios v1.5.0: pasos Recepción (tal como llega, juego axial con criterio, aceite, fotos obligatorias) y Desarme (fichas por componente con estado, daño, rodamientos, fotos) de Bombas; PDF y ejemplo actualizados. |
 | 2026-12-01 | 17 | Formularios v1.6.0: pasos END (una ficha por ensayo, rechazable pasa al diagnóstico) y Diagnóstico interno (lista armada sola, trabajo por componente) de Bombas; PDF y ejemplo actualizados. |
 | 2026-12-01 | 18 | Formularios v1.7.0: paso Reparación y ensamble de Bombas (trabajos del diagnóstico, repuestos, balanceo con admisible ISO 21940-11, dejado, rodamientos, torques, sello, lubricación, giro final); campos condicionales `when` en el motor; PDF y ejemplo actualizados. |
+| 2026-12-01 | 19 | Formularios v1.8.0: paso Pruebas en taller de Bombas (hidrostática con criterio API 610 y lecturas cada 5 min; giro o banco con temperaturas en el tiempo); unidad variable `unitK` en el motor; PDF y ejemplo actualizados. |
