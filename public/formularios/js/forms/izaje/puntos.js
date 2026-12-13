@@ -94,7 +94,7 @@ function ficha(ctx, i, grupo0, onDone) {
     ${inp('rOtro', 'Radio', x, { u: 'mm', wk: 'rotro', half: true })}
     ${sel('desde', 'Medido desde', optsDesde, x, { wk: 'ind', half: true })}
     ${seg('lado', 'Hacia', [{ v: '+', l: '+ (sentido de los ángulos)' }, { v: '−', l: '− (contrario)' }], x, { wk: 'ind', half: true })}
-    ${inp('rad', 'Separación de la pared al centro del ojo', x, { u: 'mm', half: true, help: 'Opcional: radial, desde la cara exterior de la superficie.' })}
+    ${inp('rad', 'Separación pared → centro del ojo (radial, opcional)', x, { u: 'mm' })}
     <div class="fld"><div class="inp auto" id="x-angRes">–</div></div>
     <h3 class="sub">Cota del centro del ojo</h3>
     ${seg('elM', 'Cómo se mide la cota', [{ v: 'directo', l: 'EL directa' }, { v: 'nivel', l: 'Desde el nivel de ref.' }, { v: 'punto', l: 'Desde otro punto' }], x)}
@@ -104,16 +104,16 @@ function ficha(ctx, i, grupo0, onDone) {
     <div class="fld"><div class="inp auto" id="x-elRes">–</div></div>
     <h3 class="sub">Dimensiones</h3>
     ${seg('orient', 'Plano de la placa', ['Tangencial', 'Radial', 'Otra'], x, { help: 'Tangencial: paralela a la pared (agujero de eje radial).' })}
-    ${inp('esp', 'Espesor placa', x, { u: 'mm', third: true })}${inp('ancho', 'Ancho', x, { u: 'mm', third: true })}${inp('alto', 'Alto', x, { u: 'mm', third: true })}
-    ${inp('agujero', 'Ø agujero', x, { u: 'mm', third: true })}${inp('bordeOjo', 'Ojo a borde', x, { u: 'mm', third: true, help: 'Centro del agujero al borde de la placa' })}${inp('refEsp', 'Refuerzos del ojo', x, { u: 'mm', third: true, ph: 'esp. c/u', help: 'Espesor de cada refuerzo' })}
+    ${inp('esp', 'Espesor de la placa', x, { u: 'mm', third: true })}${inp('ancho', 'Ancho', x, { u: 'mm', third: true })}${inp('alto', 'Alto', x, { u: 'mm', third: true })}
+    ${inp('agujero', 'Ø agujero', x, { u: 'mm', third: true })}${inp('bordeOjo', 'Centro ojo → borde', x, { u: 'mm', third: true })}${inp('refEsp', 'Esp. de cada refuerzo', x, { u: 'mm', third: true })}
     ${inp('refuerzos', 'Refuerzos y placa base (descripción)', x, { txt: true, ph: '2 × 1/2" Ø150; placa base 400×400×20…' })}
     ${inp('soldadura', 'Soldaduras (tamaño del filete, dónde corre)', x, { txt: true, ph: 'filete 5/8" todo alrededor…' })}
-    ${inp('traslape', 'Traslape oreja–faldón (V9)', x, { u: 'mm', half: true, wk: 'plenum', help: `Válido ${PLANO.traslape[0]}–${PLANO.traslape[1]} mm (${PLANO.traslapeDorso} si hay filete por el dorso).` })}
-    ${seg('dorso', 'Filete por el dorso, en el borde del faldón', ['Sí', 'No', 'No se ve'], x, { half: true, wk: 'plenum' })}
-    ${inp('libre', 'Espacio libre detrás de la oreja', x, { u: 'mm', half: true, wk: 'plenum', help: `Bajo el borde del faldón. Mínimo ${PLANO.libreDetras} mm.` })}
+    ${inp('traslape', `Traslape oreja–faldón V9 (${PLANO.traslape[0]}–${PLANO.traslape[1]})`, x, { u: 'mm', half: true, wk: 'plenum' })}
+    ${seg('dorso', 'Filete por el dorso (borde del faldón)', ['Sí', 'No', 'No se ve'], x, { half: true, wk: 'plenum' })}
+    ${inp('libre', `Espacio libre detrás, bajo el faldón (mín. ${PLANO.libreDetras})`, x, { u: 'mm', wk: 'plenum' })}
     <div class="fld" data-when="plenum"><div class="inp auto" id="x-plRes">–</div></div>
     <h3 class="sub">Plomo con plomada</h3>
-    ${inp('plH', 'Altura entre lecturas', x, { u: 'mm', half: true })}${inp('plDx', 'Desplazamiento horizontal', x, { u: 'mm', half: true, help: 'Diferencia entre la lectura de arriba y la de abajo.' })}
+    ${inp('plH', 'Altura entre lecturas', x, { u: 'mm', half: true })}${inp('plDx', 'Desplazamiento horizontal (arriba − abajo)', x, { u: 'mm', half: true })}
     <div class="fld"><div class="inp auto" id="x-plomo">–</div></div>
     <h3 class="sub">Estado</h3>
     ${seg('estado', 'Estado visual', ESTADOS, x)}
@@ -124,7 +124,7 @@ function ficha(ctx, i, grupo0, onDone) {
   const { el: sh, close } = openSheet({
     title: i === null ? 'Punto nuevo' : esc(x.nombre || 'Punto'),
     body,
-    cls: 'tall',
+    cls: 'tall f-izaje',
     foot: `${i === null ? '' : `<button type="button" class="btn ghost danger-t" data-pdel>${icon.trash} Quitar</button>`}<button type="button" class="btn ghost" data-sclose>Cancelar</button><button type="button" class="btn primary" data-ok>Guardar</button>`,
     onClose: (why) => { if (why !== 'ok') x.fotos.filter((f) => !fotos0.has(f.id)).forEach((f) => delFoto(f.id).catch(() => null)); }
   });

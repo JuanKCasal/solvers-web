@@ -57,13 +57,13 @@ const sections = [
     items: [
       { type: 'heading', label: 'Marca angular de referencia (ítem 8)', help: 'Un punto que se pueda ver desde dentro: el eje de una boca de visita, una costura o una marca que hagas. Los ángulos por arco o cuerda se miden desde aquí.' },
       { type: 'text', k: 'ref.marca', label: 'Qué es la marca', placeholder: 'Eje de la boca de visita del piso …' },
-      { type: 'number', k: 'ref.ang0', label: 'Ángulo de planta de la marca', unit: '°', half: true, help: '0° = norte de planta, como los planos.' },
-      { type: 'seg', k: 'ref.sentido', label: 'Ángulos crecen (visto desde arriba)', options: ['Horario', 'Antihorario'], half: true },
+      { type: 'number', k: 'ref.ang0', label: 'Ángulo de la marca (0° = norte de planta)', unit: '°', half: true },
+      { type: 'seg', k: 'ref.sentido', label: 'Los ángulos crecen (visto desde arriba)', options: ['Horario', 'Antihorario'], half: true },
       { type: 'text', k: 'ref.piso', label: 'Piso / plataforma de la boca', half: true },
       { type: 'number', k: 'ref.bocaEl', label: 'EL del eje de la boca', unit: 'mm', half: true },
       { type: 'heading', label: 'Nivel de referencia', help: 'Una referencia horizontal fija (línea del nivel láser, borde de una plataforma, costura del casco). Las cotas se pueden tomar como distancia vertical desde aquí.' },
       { type: 'text', k: 'ref.nivelDesc', label: 'Qué es el nivel', placeholder: 'Línea del nivel láser a la altura de…' },
-      { type: 'number', k: 'ref.nivelEl', label: 'EL del nivel (si se conoce)', unit: 'mm', half: true, help: 'Vacío = las cotas quedan relativas.' },
+      { type: 'number', k: 'ref.nivelEl', label: 'EL del nivel (vacío = cotas relativas)', unit: 'mm' },
       { type: 'heading', label: 'Circunferencias (radio de cada superficie)', help: 'Cinta alrededor; el radio sale de C / 2π. Se usa para pasar arco o cuerda a ángulo.' },
       { type: 'number', k: 'ref.circ.plenum', label: 'Plenum, exterior', unit: 'mm', half: true },
       { type: 'number', k: 'ref.circ.casco', label: 'Casco, interior (zona de las orejas)', unit: 'mm', half: true },
@@ -80,15 +80,15 @@ const sections = [
       { type: 'slot', id: 'p:plenum' },
       { type: 'heading', label: 'Pares (ítem 4)', help: `Separación entre centros de los ojos de cada par. Placa igualadora calculada para ${PLANO.sepPar[0]}–${PLANO.sepPar[1]} mm.` },
       ...PARES.flatMap(([p, a, o]) => [
-        { type: 'number', k: `pares.${p}.sep`, label: `Par ${p} (≈ ${a}°, ${o}) · separación`, unit: 'mm', half: true },
-        { type: 'seg', k: `pares.${p}.plano`, label: 'Ojos en el mismo plano', options: ['Sí', 'No'], half: true },
-        { type: 'text', k: `pares.${p}.central`, label: `Par ${p} · pieza central (medidas, material, unión, ¿desmontable?)`, placeholder: 'No tiene / PL 3/4" × 150 × 300 soldada…' }
+        { type: 'number', k: `pares.${p}.sep`, label: `Par ${p} (≈ ${a}°) · separación de ojos`, unit: 'mm', half: true },
+        { type: 'seg', k: `pares.${p}.plano`, label: `Par ${p} · ojos en el mismo plano`, options: ['Sí', 'No'], half: true },
+        { type: 'text', k: `pares.${p}.central`, label: `Par ${p} (${o}) · pieza central: medidas, material, unión, ¿desmontable?`, placeholder: 'No tiene / PL 3/4" × 150 × 300 soldada…' }
       ]),
       { type: 'auto', id: 'pares', label: 'Pares' },
       { type: 'heading', label: 'Faldón y altura de las orejas (ítem 5 · crítico antes de cargar)' },
       { type: 'chips', k: 'falda.tipo', label: 'Las orejas están soldadas a', options: ['Cilindro de la plenum (sigue al nudillo)', 'Faldón corto con borde libre', 'No se puede ver'], otro: true },
-      { type: 'number', k: 'falda.alto', label: 'Alto del faldón / cilindro hasta el nudillo', unit: 'mm', half: true },
-      { type: 'number', k: 'falda.hOjos', label: 'Unión faldón–cabezal → centro de los ojos', unit: 'mm', half: true, help: 'Distancia vertical.' },
+      { type: 'number', k: 'falda.alto', label: 'Alto del faldón (o cilindro hasta el nudillo)', unit: 'mm', half: true },
+      { type: 'number', k: 'falda.hOjos', label: 'Unión faldón–cabezal → ojos (vertical)', unit: 'mm', half: true },
       { type: 'number', k: 'falda.aisl', label: 'Aislamiento o revestimiento exterior del fondo', unit: 'mm', half: true },
       { type: 'text', k: 'falda.nota', label: 'Cómo se ve el borde del faldón', placeholder: 'Libre / soldado al nudillo / no se ve' },
       medios('plenum', 'Plenum', 'Faldón, borde inferior, pares de frente con cinta, pieza central, espacio detrás de los ojos.')

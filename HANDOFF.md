@@ -4,7 +4,8 @@ Estado vivo del proyecto. **Actualizar al final de cada sesión** (qué se hizo,
 
 ## Sesión 22 (13-12-2026, desde solvers-izaje S76) — v1.11.0 Levantamiento izaje
 - Formulario nuevo `js/forms/izaje/` para el levantamiento del cono-riser en la Refinería El Palito (Juan va hoy). Probado en Chrome móvil (412 px): cálculos, fichas, tablas, croquis, anotación de fotos y PDF sin errores.
-- **Siguiente paso:** Juan hace `git push`, abre la app (debe decir v1.11.0; si no, Ajustes → Buscar actualización) y prueba el croquis con el lápiz del S26 Ultra antes de entrar al equipo.
+- **v1.11.1 (08:50):** letra más chica y casillas alineadas en filas de 2 y 3 columnas en **todos** los formularios (etiqueta con 2 líneas reservadas, apoyada abajo; bloque al final de `css/app.css`); el editor lleva la clase `f-<id>`.
+- **Siguiente paso:** Juan hace `git push`, abre la app (debe decir v1.11.1; si no, Ajustes → Buscar actualización) y prueba el croquis con el lápiz del S26 Ultra antes de entrar al equipo.
 
 ## Sesión 21 (01-dic-2026): Formularios SOLVERS v1.10.0 — Puesta en marcha de Bombas
 

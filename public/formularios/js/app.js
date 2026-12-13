@@ -208,7 +208,7 @@ function screenEditor(form, rec) {
     <nav class="steps" id="steps" aria-label="Secciones">
       ${secs.map((s, i) => `<button type="button" data-step="${i}"><span class="n">${i + 1}</span>${esc(s.title)}<i class="dot"></i></button>`).join('')}
     </nav>
-    <main class="editor" id="ed">
+    <main class="editor f-${form.id}" id="ed">
       ${datalists(form)}
       ${secs.map((s, i) => `<section class="sec" data-sec="${i}" id="sec-${s.id}" hidden><h2>${esc(s.heading || s.title)}</h2>${s.when ? naBox(s) : ''}<div class="grid sec-body">${renderItems(s.items, d)}</div></section>`).join('')}
     </main>

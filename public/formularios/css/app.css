@@ -608,3 +608,23 @@ details.fab .grid { margin-top: 8px; }
 .croq-ink { cursor: crosshair; }
 .croq-hint { margin: 0; padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); font-size: .75rem; color: var(--suave, #5d6878); text-align: center; }
 .croq ~ .modal-back { z-index: 70; }
+
+/* v1.11.1 · todos los formularios: letra más chica y casillas alineadas en filas de 2 y 3 columnas (pedido de Juan, 13-12-2026) */
+.sec h2 { font-size: 1.08rem; margin-bottom: 10px; }
+.grid { gap: 10px; }
+.sub { font-size: .92rem; margin-top: 10px; }
+.lbl { font-size: .76rem; line-height: 1.25; }
+.help, .note { font-size: .74rem; }
+input[type=text], input[type=date], input[type=time], textarea, select { min-height: 42px; padding: 8px 10px; font-size: 15px; }
+.inp-unit .unit { font-size: .76rem; right: 10px; }
+.seg button { min-height: 36px; font-size: .8rem; padding: 4px 6px; }
+.chip { min-height: 36px; padding: 4px 11px; font-size: .8rem; }
+.inp.auto { min-height: 40px; font-size: .84rem; padding: 6px 10px; }
+.li .tx { font-size: .76rem; } .li .tx b { font-size: .86rem; }
+.lvt-h { font-size: .84rem; }
+.btn { font-size: .9rem; } .btn.sm { font-size: .82rem; }
+/* etiqueta de 2 líneas reservadas, apoyada abajo: las casillas de una fila quedan a la misma altura */
+.grid > .half > .lbl, .grid > .third > .lbl, .grid > .cw > .half > .lbl, .grid > .cw > .third > .lbl,
+.grid > .half > .lbl-row, .grid > .cw > .half > .lbl-row { min-height: 2.5em; display: flex; align-items: flex-end; }
+.grid > .third > .lbl, .grid > .cw > .third > .lbl { min-height: 3.75em; }
+.lbl-row .lbl { min-height: 0; }
