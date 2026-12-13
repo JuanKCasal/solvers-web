@@ -1,7 +1,7 @@
 {
   "name": "Formularios SOLVERS",
   "short_name": "SOLVERS",
-  "description": "Formularios de campo de Solvers Industriales (Inspección Acueducto)",
+  "description": "Formularios de campo de Solvers Industriales (Acueducto, Bombas, Levantamiento izaje)",
   "lang": "es-VE",
   "start_url": "./",
   "scope": "./",
